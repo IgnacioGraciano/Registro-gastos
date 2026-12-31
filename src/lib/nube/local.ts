@@ -17,6 +17,7 @@ type ClaveLocal =
   | "subido" // marca del último cambio que ya está en la nube
   | "ultimaCopia" // ms
   | "bajada" // (lector) id y fecha de la copia que se está mostrando
+  | "entrando" // se fue a la página de Google y todavía no volvió
   | "bienvenida";
 
 export function leer(clave: ClaveLocal): string | null {

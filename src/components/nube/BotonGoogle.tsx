@@ -9,7 +9,6 @@ export default function BotonGoogle() {
   const [sinConexion, setSinConexion] = useState(false);
   const [intento, setIntento] = useState(0);
 
-  // Todo tiene que estar cargado ANTES del toque (ver prepararEntrada).
   useEffect(() => {
     let vigente = true;
     prepararEntrada().then(
@@ -21,6 +20,13 @@ export default function BotonGoogle() {
     };
   }, [intento]);
 
+  // Si vuelve atrás desde la página de Google, el botón tiene que servir de nuevo.
+  useEffect(() => {
+    const alVolver = () => setEntrando(false);
+    window.addEventListener("pageshow", alVolver);
+    return () => window.removeEventListener("pageshow", alVolver);
+  }, []);
+
   function alTocar() {
     if (sinConexion) {
       setSinConexion(false);
@@ -28,7 +34,7 @@ export default function BotonGoogle() {
       return;
     }
     setEntrando(true);
-    entrar().finally(() => setEntrando(false));
+    void entrar().finally(() => setEntrando(false));
   }
 
   return (

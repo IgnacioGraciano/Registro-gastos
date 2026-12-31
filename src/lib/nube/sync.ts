@@ -16,7 +16,8 @@ import {
   subirCopia,
   type CopiaGuardada,
 } from "./copias";
-import { obtenerFirebase } from "./firebase";
+import type { User } from "firebase/auth";
+import { obtenerFirebase, type Firebase } from "./firebase";
 import { guardar, hayCambiosSinSubir, leer, marcarCambio, nuevoId, rolActual, type Rol } from "./local";
 
 /**
@@ -177,7 +178,8 @@ export function empezarDeCero(): void {
 export function iniciarNube(): () => void {
   if (!NUBE_DISPONIBLE) return () => {};
   cambiar({ ultimaCopia: fechaUltima(), estado: leer("uid") ? "conectando" : "desconectado" });
-  void sincronizar();
+  if (leer("entrando")) void completarEntrada();
+  else void sincronizar();
 
   let espera: ReturnType<typeof setTimeout> | undefined;
   const alCambiar = () => {
@@ -207,22 +209,42 @@ export function iniciarNube(): () => void {
   };
 }
 
-/** Hay que llamarla antes de mostrar el botón: el iPhone bloquea la ventana de Google si tarda en abrirse. */
+/** Va cargando Firebase para que el botón responda enseguida. */
 export async function prepararEntrada(): Promise<void> {
   await obtenerFirebase();
 }
 
-/** Abre la ventana de Google. Tiene que llamarse directo desde el toque del botón. */
+/** Va a la página de Google en esta misma pantalla. Al volver, sigue en `completarEntrada`. */
 export async function entrar(): Promise<void> {
-  const fb = await obtenerFirebase();
-  let usuario;
   try {
+    const fb = await obtenerFirebase();
     const proveedor = new fb.authMod.GoogleAuthProvider();
     proveedor.setCustomParameters({ prompt: "select_account" });
-    usuario = (await fb.authMod.signInWithPopup(fb.auth, proveedor)).user;
+    guardar("entrando", "1");
+    await fb.authMod.signInWithRedirect(fb.auth, proveedor);
   } catch (error) {
-    const codigo = (error as { code?: string })?.code ?? "";
-    if (/popup-closed-by-user|cancelled-popup-request/.test(codigo)) return;
+    guardar("entrando", null);
+    mostrarError(error);
+  }
+}
+
+/** Se llama al abrir la app si se había ido a la página de Google. */
+async function completarEntrada(): Promise<void> {
+  guardar("entrando", null);
+  let fb: Firebase;
+  let usuario: User;
+  try {
+    cambiar({ estado: "conectando", error: null });
+    fb = await obtenerFirebase();
+    const resultado = await fb.authMod.getRedirectResult(fb.auth);
+    const quien = resultado?.user ?? fb.auth.currentUser;
+    if (!quien) {
+      // Volvió sin elegir ninguna cuenta.
+      cambiar({ estado: leer("uid") ? "reingresar" : "desconectado" });
+      return;
+    }
+    usuario = quien;
+  } catch (error) {
     mostrarError(error);
     return;
   }

@@ -21,7 +21,9 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
   // Sólo se guardan los archivos de la app, nunca lo que viaja a Google/Firebase.
-  if (new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  // `/__/` es el ingreso con Google, que pasa por esta misma dirección (ver vercel.json).
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/__/")) return;
 
   event.respondWith(
     fetch(request)

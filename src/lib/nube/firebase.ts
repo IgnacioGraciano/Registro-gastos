@@ -12,7 +12,12 @@ async function cargar() {
     import("firebase/firestore/lite"),
   ]);
   const yaExiste = getApps().length > 0;
-  const app = yaExiste ? getApps()[0] : initializeApp(FIREBASE_CONFIG);
+  // El ingreso con Google pasa por la dirección de la propia app (vercel.json lo reenvía a
+  // Firebase). Si pasara por otro sitio, el iPhone separa el almacenamiento y se corta a la
+  // mitad con "missing initial state".
+  const authDomain =
+    window.location.protocol === "https:" ? window.location.host : FIREBASE_CONFIG.authDomain;
+  const app = yaExiste ? getApps()[0] : initializeApp({ ...FIREBASE_CONFIG, authDomain });
   const auth = authMod.getAuth(app);
   const db = fs.getFirestore(app);
   if (USAR_EMULADOR && !yaExiste) {
