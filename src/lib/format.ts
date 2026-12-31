@@ -20,6 +20,33 @@ export function formatMonto(amount: number, moneda: Moneda = "ARS"): string {
   }).format(amount);
 }
 
+export const MAX_DIGITOS_ENTEROS = 9;
+export const MAX_DECIMALES = 2;
+
+/** Formatea el string crudo que va tecleando el usuario con separador de miles, sin tocar la parte decimal mientras se escribe. */
+export function formatearMontoEnVivo(raw: string): string {
+  const [entero, decimal] = raw.split(",");
+  const enteroFormateado = new Intl.NumberFormat("es-AR").format(Number(entero || "0"));
+  return decimal !== undefined ? `${enteroFormateado},${decimal}` : enteroFormateado;
+}
+
+export function rawANumero(raw: string): number {
+  const numero = parseFloat(raw.replace(",", "."));
+  return Number.isFinite(numero) ? numero : 0;
+}
+
+/**
+ * Convierte lo escrito en un input de monto ("50.000,5") al string crudo que
+ * esperan `formatearMontoEnVivo` y `rawANumero` ("50000,5"). El punto siempre
+ * es separador de miles, nunca decimal.
+ */
+export function limpiarMontoEscrito(texto: string): string {
+  const [entero, ...resto] = texto.replace(/[^\d,]/g, "").split(",");
+  const enteroLimpio = entero.replace(/^0+(?=\d)/, "").slice(0, MAX_DIGITOS_ENTEROS);
+  if (resto.length === 0) return enteroLimpio;
+  return `${enteroLimpio || "0"},${resto.join("").slice(0, MAX_DECIMALES)}`;
+}
+
 export function formatDateShort(date: Date): string {
   return new Intl.DateTimeFormat("es-AR", {
     day: "2-digit",

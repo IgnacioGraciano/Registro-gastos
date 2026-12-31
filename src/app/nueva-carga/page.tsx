@@ -1,17 +1,34 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, Check, Delete, Wallet } from "lucide-react";
+import { Calendar, Check, Delete, UserPlus, Wallet } from "lucide-react";
 import {
+  agruparPorPersona,
   billeterasRepo,
-  categoriasRepo,
+  registrarDevolucion,
+  registrarEntrega,
   transaccionesRepo,
   useCollection,
+  useMoneda,
 } from "@/lib/db";
-import { ayerISO, hoyISO } from "@/lib/format";
+import {
+  ayerISO,
+  formatearMontoEnVivo,
+  formatMonto,
+  hoyISO,
+  MAX_DECIMALES,
+  MAX_DIGITOS_ENTEROS,
+  rawANumero,
+} from "@/lib/format";
 import { obtenerIconoCategoria } from "@/lib/icons";
 import { useCategoriasOrdenadas } from "@/lib/useCategoriasOrdenadas";
 import { categoriaAplicaA, esCategoriaElegible } from "@/lib/categoria-filtros";
+
+const TIPOS = [
+  { tipo: "gasto", etiqueta: "Gasto", color: "text-ink" },
+  { tipo: "ingreso", etiqueta: "Ingreso", color: "text-accent" },
+  { tipo: "persona", etiqueta: "Me deben", color: "text-gold" },
+] as const;
 
 type Tecla =
   | { tipo: "digito"; valor: string }
@@ -25,27 +42,16 @@ const FILAS_TECLADO: Tecla[][] = [
   [{ tipo: "coma" }, { tipo: "digito", valor: "0" }, { tipo: "borrar" }],
 ];
 
-const MAX_DIGITOS_ENTEROS = 9;
-const MAX_DECIMALES = 2;
-
+/** "persona" es la carga de "Me deben": plata que le diste a alguien o que te devolvió. */
+type TipoCarga = "gasto" | "ingreso" | "persona";
 type OpcionFecha = "hoy" | "ayer" | "otra";
-
-/** Formatea el string crudo que va tecleando el usuario con separador de miles, sin tocar la parte decimal mientras se escribe. */
-function formatearMontoEnVivo(raw: string): string {
-  const [entero, decimal] = raw.split(",");
-  const enteroFormateado = new Intl.NumberFormat("es-AR").format(Number(entero || "0"));
-  return decimal !== undefined ? `${enteroFormateado},${decimal}` : enteroFormateado;
-}
-
-function rawANumero(raw: string): number {
-  const normalizado = raw.replace(",", ".");
-  const numero = parseFloat(normalizado);
-  return Number.isFinite(numero) ? numero : 0;
-}
 
 const ESTADO_INICIAL = {
   raw: "0",
-  tipo: "gasto" as "gasto" | "ingreso",
+  tipo: "gasto" as TipoCarga,
+  sentido: "di" as "di" | "devolvio",
+  personaElegida: null as string | null,
+  personaNueva: null as string | null,
   billeteraId: null as string | null,
   categoriaId: null as string | null,
   descripcion: "",
@@ -55,9 +61,15 @@ const ESTADO_INICIAL = {
 export default function NuevaCargaPage() {
   const billeteras = useCollection(billeterasRepo);
   const categorias = useCategoriasOrdenadas();
+  const transacciones = useCollection(transaccionesRepo);
+  const moneda = useMoneda();
 
   const [raw, setRaw] = useState(ESTADO_INICIAL.raw);
-  const [tipo, setTipo] = useState<"gasto" | "ingreso">(ESTADO_INICIAL.tipo);
+  const [tipo, setTipo] = useState<TipoCarga>(ESTADO_INICIAL.tipo);
+  const [sentido, setSentido] = useState(ESTADO_INICIAL.sentido);
+  const [personaElegida, setPersonaElegida] = useState(ESTADO_INICIAL.personaElegida);
+  /** null = no está escribiendo un nombre nuevo. */
+  const [personaNueva, setPersonaNueva] = useState(ESTADO_INICIAL.personaNueva);
   const [billeteraId, setBilleteraId] = useState<string | null>(ESTADO_INICIAL.billeteraId);
   const [categoriaId, setCategoriaId] = useState<string | null>(ESTADO_INICIAL.categoriaId);
   const [descripcion, setDescripcion] = useState(ESTADO_INICIAL.descripcion);
@@ -67,7 +79,23 @@ export default function NuevaCargaPage() {
   const [mostrarExito, setMostrarExito] = useState(false);
 
   const montoNumero = rawANumero(raw);
-  const puedeRegistrar = montoNumero > 0 && billeteraId !== null && categoriaId !== null;
+  const esPersona = tipo === "persona";
+  /** Si la plata sale de la cuenta (gasto, o le diste a alguien) o entra. */
+  const sale = tipo === "gasto" || (esPersona && sentido === "di");
+
+  // Para una devolución sólo tiene sentido elegir a quien te debe algo.
+  const personas = agruparPorPersona(transacciones).filter(
+    (p) => sentido === "di" || p.saldo > 0
+  );
+  const nombrePersona = personaNueva !== null ? personaNueva.trim() : personaElegida;
+  const saldoPersona = personas.find((p) => p.nombre === personaElegida)?.saldo ?? 0;
+  const deMas =
+    esPersona && sentido === "devolvio" && personaElegida ? montoNumero - saldoPersona : 0;
+
+  const puedeRegistrar =
+    montoNumero > 0 &&
+    billeteraId !== null &&
+    (esPersona ? Boolean(nombrePersona) : categoriaId !== null);
 
   const fechaFinal =
     opcionFecha === "hoy" ? hoyISO() : opcionFecha === "ayer" ? ayerISO() : fechaOtra;
@@ -75,11 +103,20 @@ export default function NuevaCargaPage() {
   // La categoría de sistema "Transferencia" no se ofrece para cargas manuales,
   // y sólo se muestran las categorías que aplican al tipo elegido (Gasto/Ingreso).
   const categoriasDisponibles = categorias.filter(
-    (c) => esCategoriaElegible(c) && categoriaAplicaA(c, tipo)
+    (c) => tipo !== "persona" && esCategoriaElegible(c) && categoriaAplicaA(c, tipo)
   );
 
-  function cambiarTipo(nuevoTipo: "gasto" | "ingreso") {
+  function cambiarSentido(nuevo: "di" | "devolvio") {
+    setSentido(nuevo);
+    setPersonaNueva(null);
+    setPersonaElegida(null);
+    setError(null);
+  }
+
+  function cambiarTipo(nuevoTipo: TipoCarga) {
     setTipo(nuevoTipo);
+    setError(null);
+    if (nuevoTipo === "persona") return;
     // Si la categoría elegida no aplica al nuevo tipo, se limpia para no dejar una selección inválida.
     setCategoriaId((actual) => {
       if (!actual) return actual;
@@ -118,21 +155,36 @@ export default function NuevaCargaPage() {
   }
 
   function registrar() {
-    if (!billeteraId || !categoriaId || montoNumero <= 0) return;
+    if (!puedeRegistrar || !billeteraId) return;
 
     try {
-      transaccionesRepo.crear({
-        monto: montoNumero,
-        tipo,
-        billeteraId,
-        categoriaId,
-        descripcion: descripcion.trim(),
-        fecha: fechaFinal,
-      });
+      if (tipo === "persona") {
+        const datos = {
+          persona: nombrePersona ?? "",
+          monto: montoNumero,
+          billeteraId,
+          fecha: fechaFinal,
+          descripcion,
+        };
+        if (sentido === "di") registrarEntrega(datos);
+        else registrarDevolucion(datos);
+      } else if (categoriaId) {
+        transaccionesRepo.crear({
+          monto: montoNumero,
+          tipo,
+          billeteraId,
+          categoriaId,
+          descripcion: descripcion.trim(),
+          fecha: fechaFinal,
+        });
+      }
 
       // Reset + animación de éxito (el overlay tapa el "salto" visual del reset)
       setRaw(ESTADO_INICIAL.raw);
       setTipo(ESTADO_INICIAL.tipo);
+      setSentido(ESTADO_INICIAL.sentido);
+      setPersonaElegida(ESTADO_INICIAL.personaElegida);
+      setPersonaNueva(ESTADO_INICIAL.personaNueva);
       setBilleteraId(ESTADO_INICIAL.billeteraId);
       setCategoriaId(ESTADO_INICIAL.categoriaId);
       setDescripcion(ESTADO_INICIAL.descripcion);
@@ -154,40 +206,50 @@ export default function NuevaCargaPage() {
           Nueva carga
         </h1>
 
-        {/* Toggle deslizante Gasto / Ingreso: arriba de todo */}
-        <div className="relative mt-3 grid grid-cols-2 rounded-full bg-surface-line p-1">
+        {/* Toggle deslizante Gasto / Ingreso / Me deben: arriba de todo */}
+        <div className="relative mt-3 grid grid-cols-3 rounded-full bg-surface-line p-1">
           <div
-            className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-surface shadow-card transition-transform duration-300 ease-ios ${
-              tipo === "ingreso" ? "translate-x-[calc(100%+4px)]" : "translate-x-0"
-            }`}
+            className="absolute inset-y-1 left-1 w-[calc((100%-8px)/3)] rounded-full bg-surface shadow-card transition-transform duration-300 ease-ios"
+            style={{ transform: `translateX(${TIPOS.findIndex((t) => t.tipo === tipo) * 100}%)` }}
           />
-          <button
-            type="button"
-            onClick={() => cambiarTipo("gasto")}
-            className={`ios-press relative z-10 rounded-full py-2 text-[14px] font-semibold transition-colors duration-200 ${
-              tipo === "gasto" ? "text-ink" : "text-ink-faint"
-            }`}
-          >
-            Gasto
-          </button>
-          <button
-            type="button"
-            onClick={() => cambiarTipo("ingreso")}
-            className={`ios-press relative z-10 rounded-full py-2 text-[14px] font-semibold transition-colors duration-200 ${
-              tipo === "ingreso" ? "text-accent" : "text-ink-faint"
-            }`}
-          >
-            Ingreso
-          </button>
+          {TIPOS.map((t) => (
+            <button
+              key={t.tipo}
+              type="button"
+              onClick={() => cambiarTipo(t.tipo)}
+              className={`ios-press relative z-10 rounded-full py-2 text-[14px] font-semibold transition-colors duration-200 ${
+                tipo === t.tipo ? t.color : "text-ink-faint"
+              }`}
+            >
+              {t.etiqueta}
+            </button>
+          ))}
         </div>
+
+        {esPersona && (
+          <div className="mt-2 flex gap-2">
+            {(["di", "devolvio"] as const).map((opcion) => (
+              <button
+                key={opcion}
+                type="button"
+                onClick={() => cambiarSentido(opcion)}
+                className={`ios-press flex-1 rounded-ios py-2 text-[13px] font-semibold shadow-card ${
+                  sentido === opcion ? "bg-gold-soft text-gold" : "bg-surface text-ink-soft"
+                }`}
+              >
+                {opcion === "di" ? "Le di" : "Me devolvió"}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="flex flex-col items-center py-2">
           <p
             className={`figure-amount text-[46px] font-bold leading-none tracking-tight transition-colors duration-200 ${
-              tipo === "gasto" ? "text-expense" : "text-accent"
+              esPersona ? "text-gold" : tipo === "gasto" ? "text-expense" : "text-accent"
             }`}
           >
-            {montoNumero > 0 ? (tipo === "gasto" ? "−" : "+") : ""}${formatearMontoEnVivo(raw)}
+            {montoNumero > 0 ? (sale ? "−" : "+") : ""}${formatearMontoEnVivo(raw)}
           </p>
         </div>
 
@@ -242,34 +304,105 @@ export default function NuevaCargaPage() {
           </div>
         </section>
 
-        {/* Categoría (obligatorio) */}
-        <section className="mb-4">
-          <h2 className="mb-2 px-0.5 text-[13px] font-semibold text-ink">Categoría</h2>
-          <div className="grid grid-cols-3 gap-2">
-            {categoriasDisponibles.map((c) => {
-              const Icono = obtenerIconoCategoria(c.icono);
-              const activa = categoriaId === c.id;
-              return (
+        {/* Persona o categoría (obligatorio) */}
+        {esPersona ? (
+          <section className="mb-4">
+            <h2 className="mb-2 px-0.5 text-[13px] font-semibold text-ink">
+              {sentido === "di" ? "¿A quién?" : "¿Quién?"}
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {personas.map((p) => {
+                const activa = personaNueva === null && personaElegida === p.nombre;
+                return (
+                  <button
+                    key={p.clave}
+                    type="button"
+                    onClick={() => {
+                      setError(null);
+                      setPersonaNueva(null);
+                      setPersonaElegida(p.nombre);
+                    }}
+                    className={`ios-press rounded-full px-3.5 py-2 text-[13px] font-medium shadow-card ${
+                      activa ? "bg-gold-soft text-gold" : "bg-surface text-ink"
+                    }`}
+                  >
+                    {p.nombre}
+                    {p.saldo > 0 && (
+                      <span className={activa ? "text-gold" : "text-ink-faint"}>
+                        {" "}
+                        · {formatMonto(p.saldo, moneda)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+              {sentido === "di" && (
                 <button
-                  key={c.id}
                   type="button"
-                  onClick={() => setCategoriaId(c.id)}
-                  className={`ios-press flex flex-col items-center gap-1.5 rounded-ios p-3 shadow-card ${
-                    activa ? "bg-accent text-white" : "bg-surface text-ink-soft"
+                  onClick={() => {
+                    setError(null);
+                    setPersonaElegida(null);
+                    setPersonaNueva((actual) => actual ?? "");
+                  }}
+                  className={`ios-press flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium shadow-card ${
+                    personaNueva !== null ? "bg-gold-soft text-gold" : "bg-surface text-ink"
                   }`}
                 >
-                  <Icono size={20} />
-                  <span className="text-[11px] font-medium leading-tight">{c.nombre}</span>
+                  <UserPlus size={14} />
+                  Otra persona
                 </button>
-              );
-            })}
-            {categoriasDisponibles.length === 0 && (
-              <p className="col-span-3 py-2 text-center text-[13px] text-ink-faint">
-                Todavía no hay categorías de {tipo === "gasto" ? "gastos" : "ingresos"}.
-              </p>
+              )}
+              {sentido === "devolvio" && personas.length === 0 && (
+                <p className="py-2 text-[13px] text-ink-faint">Nadie te debe plata.</p>
+              )}
+            </div>
+            {personaNueva !== null && (
+              <input
+                type="text"
+                value={personaNueva}
+                onChange={(e) => setPersonaNueva(e.target.value)}
+                placeholder="Nombre, ej: Mamá"
+                aria-label="Nombre de la persona"
+                maxLength={30}
+                autoFocus
+                className="mt-2 w-full rounded-ios bg-surface p-3 text-[14px] text-ink shadow-card outline-none placeholder:text-ink-faint"
+              />
             )}
-          </div>
-        </section>
+            <p className="mt-2 px-0.5 text-[12px] text-ink-faint">
+              {deMas > 0
+                ? `Son ${formatMonto(deMas, moneda)} de más: esa parte cuenta como ingreso.`
+                : `No cuenta como ${sentido === "di" ? "gasto" : "ingreso"}.`}
+            </p>
+          </section>
+        ) : (
+          <section className="mb-4">
+            <h2 className="mb-2 px-0.5 text-[13px] font-semibold text-ink">Categoría</h2>
+            <div className="grid grid-cols-3 gap-2">
+              {categoriasDisponibles.map((c) => {
+                const Icono = obtenerIconoCategoria(c.icono);
+                const activa = categoriaId === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCategoriaId(c.id)}
+                    className={`ios-press flex flex-col items-center gap-1.5 rounded-ios p-3 shadow-card ${
+                      activa ? "bg-accent text-white" : "bg-surface text-ink-soft"
+                    }`}
+                  >
+                    <Icono size={20} />
+                    <span className="text-[11px] font-medium leading-tight">{c.nombre}</span>
+                  </button>
+                );
+              })}
+              {categoriasDisponibles.length === 0 && (
+                <p className="col-span-3 py-2 text-center text-[13px] text-ink-faint">
+                  Todavía no hay categorías de {tipo === "gasto" ? "gastos" : "ingresos"}.
+                </p>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Fecha: Hoy / Ayer / Otra (con calendario) */}
         <section className="mb-4">
@@ -329,7 +462,7 @@ export default function NuevaCargaPage() {
           onClick={registrar}
           disabled={!puedeRegistrar}
           className={`ios-press w-full rounded-ios py-4 text-[16px] font-bold text-white transition-colors duration-200 ${
-            puedeRegistrar ? (tipo === "gasto" ? "bg-brand" : "bg-accent") : "bg-brand/25"
+            puedeRegistrar ? (sale ? "bg-brand" : "bg-accent") : "bg-brand/25"
           }`}
         >
           Registrar

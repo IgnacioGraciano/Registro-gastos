@@ -1,5 +1,4 @@
 import { billeterasRepo } from "./billeteras";
-import { prestamosRepo } from "./prestamos";
 import { suscripcionesRepo } from "./suscripciones";
 import { transaccionesRepo } from "./transacciones";
 
@@ -7,17 +6,11 @@ import { transaccionesRepo } from "./transacciones";
  * Si la cuenta NO se puede eliminar, devuelve el motivo (para mostrarlo en
  * la UI); si se puede, devuelve null.
  *
- * Se bloquea cuando hay algo "vivo" que depende de la cuenta: un préstamo
- * pendiente (no se podría cobrar ni dar por perdido) o una suscripción (el
- * débito automático fallaría en silencio en cada apertura de la app).
+ * Se bloquea cuando hay una suscripción que depende de la cuenta: el débito
+ * automático fallaría en silencio en cada apertura de la app. Lo que te deben
+ * no la bloquea: el saldo es de la persona y puede volver a cualquier cuenta.
  */
 export function motivoNoSePuedeEliminarBilletera(id: string): string | null {
-  const prestamos = prestamosRepo.pendientes().filter((p) => p.billeteraId === id);
-  if (prestamos.length > 0) {
-    const personas = prestamos.map((p) => p.persona).join(", ");
-    return `Esta cuenta tiene préstamos pendientes (${personas}). Cobralos, dalos por pérdida o eliminalos antes de borrarla.`;
-  }
-
   const suscripciones = suscripcionesRepo.getAll().filter((s) => s.billeteraId === id);
   if (suscripciones.length > 0) {
     const nombres = suscripciones.map((s) => s.nombre).join(", ");

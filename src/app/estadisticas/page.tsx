@@ -11,7 +11,6 @@ import {
 } from "@/lib/db";
 import { agruparPorAnio, agruparPorMes } from "@/lib/dashboard";
 import GraficoComparativo from "@/components/estadisticas/GraficoComparativo";
-import PresupuestosSection from "@/components/estadisticas/PresupuestosSection";
 
 export default function EstadisticasPage() {
   const categorias = useCollection(categoriasRepo);
@@ -95,8 +94,6 @@ export default function EstadisticasPage() {
           />
         )}
       </section>
-
-      <PresupuestosSection />
     </div>
   );
 }

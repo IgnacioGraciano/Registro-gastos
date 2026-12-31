@@ -2,7 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import type { ReactNode } from "react";
 
 interface Props {
@@ -17,10 +17,12 @@ interface Props {
    * rebote elástico del scroll al soltar el dedo cerca del borde.
    */
   footer?: ReactNode;
+  /** Si se pasa, muestra una flecha para volver al paso anterior dentro de la misma hoja. */
+  onVolver?: () => void;
 }
 
 /** Hoja inferior estándar: se renderiza en `#app-overlays` para quedar siempre por encima de la tab bar. */
-export default function BottomSheet({ abierto, onCerrar, titulo, children, footer }: Props) {
+export default function BottomSheet({ abierto, onCerrar, titulo, children, footer, onVolver }: Props) {
   const [portalRoot, setPortalRoot] = useState<Element | null>(null);
 
   useEffect(() => {
@@ -40,12 +42,24 @@ export default function BottomSheet({ abierto, onCerrar, titulo, children, foote
 
       <div className="relative z-10 flex max-h-[88%] flex-col animate-slide-up rounded-t-[28px] bg-surface-base shadow-2xl">
         <div className="flex shrink-0 items-center justify-between p-5 pb-4">
-          <h2 className="text-[17px] font-bold text-ink">{titulo}</h2>
+          <div className="flex min-w-0 items-center gap-2.5">
+            {onVolver && (
+              <button
+                type="button"
+                onClick={onVolver}
+                aria-label="Volver"
+                className="ios-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-line text-ink-soft"
+              >
+                <ChevronLeft size={18} />
+              </button>
+            )}
+            <h2 className="truncate text-[17px] font-bold text-ink">{titulo}</h2>
+          </div>
           <button
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar"
-            className="ios-press flex h-8 w-8 items-center justify-center rounded-full bg-surface-line text-ink-soft"
+            className="ios-press ml-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-line text-ink-soft"
           >
             <X size={16} />
           </button>

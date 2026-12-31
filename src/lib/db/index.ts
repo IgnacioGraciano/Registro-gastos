@@ -7,7 +7,6 @@ export type {
   FrecuenciaSuscripcion,
   Identificable,
   Presupuesto,
-  Prestamo,
   Suscripcion,
   TipoCategoria,
   TipoTransaccion,
@@ -19,7 +18,17 @@ export { categoriasRepo } from "./categorias";
 export { transaccionesRepo } from "./transacciones";
 export { suscripcionesRepo } from "./suscripciones";
 export { presupuestosRepo } from "./presupuestos";
-export { prestamosRepo, migrarPrestamosZustand } from "./prestamos";
+export {
+  actualizarPerdida,
+  agruparPorPersona,
+  clavePersona,
+  eliminarMovimientoPersona,
+  pasarAGasto,
+  registrarDevolucion,
+  registrarEntrega,
+} from "./meDeben";
+export type { PersonaConSaldo } from "./meDeben";
+export { migrarPrestamosAPersonas, migrarPrestamosZustand } from "./migrarPrestamos";
 export {
   actualizarTransferencia,
   eliminarMovimiento,

@@ -4,7 +4,6 @@ import MonedaConfigRow from "@/components/configuracion/MonedaConfigRow";
 import CuentasConfigRow from "@/components/configuracion/CuentasConfigRow";
 import SuscripcionesConfigRow from "@/components/configuracion/SuscripcionesConfigRow";
 import BackupConfigRow from "@/components/configuracion/BackupConfigRow";
-import PrestamosConfigRow from "@/components/configuracion/PrestamosConfigRow";
 
 export default function ConfiguracionPage() {
   return (
@@ -17,7 +16,6 @@ export default function ConfiguracionPage() {
 
       <section className="overflow-hidden rounded-ios bg-surface shadow-card">
         <CuentasConfigRow />
-        <PrestamosConfigRow />
         <SuscripcionesConfigRow />
         <CategoriasConfigRow />
         <MonedaConfigRow />

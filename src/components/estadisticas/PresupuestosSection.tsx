@@ -17,6 +17,11 @@ import { categoriaAplicaA, esCategoriaElegible } from "@/lib/categoria-filtros";
 import { obtenerIconoCategoria } from "@/lib/icons";
 import BottomSheet from "@/components/BottomSheet";
 
+/**
+ * Fuera de uso por ahora: se sacó de Estadísticas, pero los presupuestos
+ * cargados siguen guardados. Para que vuelva, alcanza con renderizarla de
+ * nuevo en app/estadisticas/page.tsx.
+ */
 export default function PresupuestosSection() {
   const categorias = useCollection(categoriasRepo);
   const transacciones = useCollection(transaccionesRepo);

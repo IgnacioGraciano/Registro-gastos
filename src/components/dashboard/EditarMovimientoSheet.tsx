@@ -5,6 +5,7 @@ import { Calendar, Trash2, Wallet } from "lucide-react";
 import {
   billeterasRepo,
   categoriasRepo,
+  actualizarPerdida,
   actualizarTransferencia,
   eliminarMovimiento,
   esTransferencia,
@@ -62,6 +63,9 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
 
   // Las dos patas de una transferencia se editan/borran siempre juntas.
   const esTransf = esTransferencia(transaccion);
+  // Lo mismo una deuda de "Me deben" pasada a gasto.
+  const esPerdida = transaccion.perdidaId !== undefined;
+  const soloMontoYFecha = esTransf || esPerdida;
 
   const categoriasDisponibles = categorias.filter(
     (c) => esCategoriaElegible(c) && categoriaAplicaA(c, tipo)
@@ -86,6 +90,11 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
     try {
       if (esTransf) {
         actualizarTransferencia(transaccion.id, { monto, fecha: fechaFinal });
+        onCerrar();
+        return;
+      }
+      if (esPerdida) {
+        actualizarPerdida(transaccion.id, { monto, fecha: fechaFinal });
         onCerrar();
         return;
       }
@@ -138,7 +147,7 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
       }
     >
       <div className="flex flex-col gap-4">
-        {!esTransf && (
+        {!soloMontoYFecha && (
           <>
         {/* Toggle Gasto / Ingreso */}
         <div className="relative grid grid-cols-2 rounded-full bg-surface-line p-1">
@@ -183,7 +192,7 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
           />
         </div>
 
-        {!esTransf && (
+        {!soloMontoYFecha && (
           <>
         {/* Billetera */}
         <div>
@@ -210,7 +219,7 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
           </>
         )}
 
-        {!esTransf && (
+        {!soloMontoYFecha && (
           <>
         {/* Categoría */}
         <div>
@@ -272,7 +281,7 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
           )}
         </div>
 
-        {!esTransf && (
+        {!soloMontoYFecha && (
           <>
         {/* Descripción */}
         <div>
@@ -293,6 +302,13 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
           <p className="text-center text-[12px] leading-snug text-ink-faint">
             Es una transferencia entre cuentas: el cambio de monto o fecha se aplica a las dos
             cuentas a la vez. Para cambiar las cuentas, eliminala y hacela de nuevo.
+          </p>
+        )}
+
+        {esPerdida && (
+          <p className="text-center text-[12px] leading-snug text-ink-faint">
+            Es plata que {transaccion.persona} no te devolvió. Si la eliminás o bajás el monto, te
+            la vuelve a deber.
           </p>
         )}
 
