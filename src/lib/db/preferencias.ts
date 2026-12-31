@@ -1,4 +1,4 @@
-import { leerRaw, escribirRaw, suscribirseAKey } from "./storage";
+import { bloqueadoPorSoloLectura, leerRaw, escribirRaw, suscribirseAKey } from "./storage";
 import type { Moneda } from "@/lib/format";
 
 export interface Preferencias {
@@ -43,6 +43,7 @@ export function obtenerPreferencias(): Preferencias {
 }
 
 export function actualizarMoneda(moneda: Moneda): void {
+  if (bloqueadoPorSoloLectura()) return;
   const siguientes: Preferencias = { ...obtenerPreferencias(), moneda };
   cache = siguientes;
   escribirRaw(KEY, JSON.stringify(siguientes));

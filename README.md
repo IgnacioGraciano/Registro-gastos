@@ -1,6 +1,6 @@
 # Gestor de Gastos Personales
 
-App de finanzas personales inspirada en [cuantogasto.com.ar](https://cuantogasto.com.ar/), pensada para uso 100% individual: sin login, sin roles, sin base de datos en la nube. Todo el almacenamiento es local.
+App de finanzas personales inspirada en [cuantogasto.com.ar](https://cuantogasto.com.ar/), pensada para uso 100% individual: los datos viven en el dispositivo y, si se activa, se copian solos a un Firebase propio (ver "Copia en la nube").
 
 ## Stack
 
@@ -17,9 +17,17 @@ npm run dev
 
 Abrí [http://localhost:3000](http://localhost:3000). Para ver el diseño tal como se vería en un iPhone, abrí las herramientas de desarrollador del navegador y activá la simulación de dispositivo móvil, o simplemente reducí el ancho de la ventana por debajo de 640px — el "marco" de teléfono desaparece y la app ocupa el 100% de la pantalla, igual que una app nativa instalada.
 
+## Copia en la nube
+
+- Se activa desde Configuración entrando con Google. Usa Firebase (Auth + Firestore, plan gratis).
+- El dispositivo sigue siendo la fuente de verdad y funciona sin internet; la nube es una copia. Uno solo carga y los demás sólo miran, así nunca hay versiones para mezclar.
+- Se guarda una copia por día con cambios y se conservan las últimas 30.
+- El código está en `src/lib/nube`. La conexión va en `src/lib/nube/config.ts` (no es secreta); con `null` la función queda oculta.
+- Lo que protege los datos son las reglas de `firestore.rules`, publicadas en la consola con el correo real.
+
 ## Usar la app desde tu celular (instalada, e idealmente sin internet)
 
-La app ya está preparada como **PWA (Progressive Web App)**: tiene ícono propio, se puede "instalar" en la pantalla de inicio como si fuera nativa, y gracias a un *service worker* funciona **sin conexión** después de la primera vez que se abre. Como todos los datos viven en el storage local del navegador del celular (no en un servidor), cada dispositivo donde la instales tiene sus propios datos independientes.
+La app ya está preparada como **PWA (Progressive Web App)**: tiene ícono propio, se puede "instalar" en la pantalla de inicio como si fuera nativa, y gracias a un *service worker* funciona **sin conexión** después de la primera vez que se abre. Como todos los datos viven en el storage local del navegador del celular (no en un servidor), cada dispositivo donde la instales tiene sus propios datos, salvo que actives la copia en la nube.
 
 Hay dos caminos. El primero es el que recomiendo:
 
