@@ -5,7 +5,12 @@ import type { FirebaseOptions } from "firebase/app";
  * proyecto conectarse. Lo que protege los datos son las reglas de Firestore
  * (ver firestore.rules). Mientras sea null, la copia en la nube no aparece.
  */
-const CONFIG: FirebaseOptions | null = null;
+const CONFIG: FirebaseOptions | null = {
+  apiKey: "AIzaSyAyZQ0UCu_YDFTgsnzcjH-9ywKCwBklyyU",
+  authDomain: "registro-gastos-61294.firebaseapp.com",
+  projectId: "registro-gastos-61294",
+  appId: "1:532210429967:web:ec60cfbc11714d17a5b37a",
+};
 
 /** Sólo para pruebas: "1" usa el Firebase simulado (emulador) en vez del real. */
 export const USAR_EMULADOR = process.env.NEXT_PUBLIC_FIREBASE_EMULADOR === "1";
