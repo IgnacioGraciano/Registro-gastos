@@ -58,26 +58,14 @@ export default function ElegirUso() {
     <div className="flex flex-col gap-3">
       <p className="text-[13px] leading-snug text-ink-soft">
         Hay una copia hecha desde otro dispositivo
-        {ultimaCopia ? ` (${formatearMomento(ultimaCopia)})` : ""}. ¿Cómo querés usar este?
+        {ultimaCopia ? ` (${formatearMomento(ultimaCopia)})` : ""}. {tieneDatos ? "Todavía no cambié nada. ¿Con qué datos seguís?" : "¿Cómo querés usar este?"}
       </p>
       <div className="divide-y divide-surface-line overflow-hidden rounded-ios-lg bg-surface shadow-card">
-        <Opcion
-          Icono={Smartphone}
-          titulo="Cargar desde acá"
-          detalle="Trae tus datos. El dispositivo anterior deja de guardar copias."
-          onClick={() => elegir(usarEsteDispositivo, pisaLocal)}
-        />
-        <Opcion
-          Icono={Eye}
-          titulo="Sólo mirar acá"
-          detalle="Ves lo mismo que en el celu, sin modificar nada."
-          onClick={() => elegir(soloMirar, pisaLocal)}
-        />
         {tieneDatos && (
           <Opcion
             Icono={Upload}
             titulo="Quedarme con lo de este dispositivo"
-            detalle="Sube lo que hay acá y sigue cargando desde acá."
+            detalle="No se borra nada: se sube lo que hay acá y la copia anterior queda guardada."
             onClick={() =>
               elegir(
                 subirLoDeAca,
@@ -86,6 +74,26 @@ export default function ElegirUso() {
             }
           />
         )}
+        <Opcion
+          Icono={Smartphone}
+          titulo={tieneDatos ? "Reemplazar por lo de la nube" : "Cargar desde acá"}
+          detalle={
+            tieneDatos
+              ? "Borra lo que hay acá, trae la copia y seguís cargando desde acá."
+              : "Trae tus datos. El dispositivo anterior deja de guardar copias."
+          }
+          onClick={() => elegir(usarEsteDispositivo, pisaLocal)}
+        />
+        <Opcion
+          Icono={Eye}
+          titulo={tieneDatos ? "Reemplazar y sólo mirar" : "Sólo mirar acá"}
+          detalle={
+            tieneDatos
+              ? "Borra lo que hay acá y muestra la copia, sin modificar nada."
+              : "Ves lo mismo que en el celu, sin modificar nada."
+          }
+          onClick={() => elegir(soloMirar, pisaLocal)}
+        />
       </div>
     </div>
   );
