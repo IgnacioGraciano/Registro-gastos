@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Download, ShieldAlert, Upload } from "lucide-react";
 import { exportarTodoElStorage, importarTodoElStorage } from "@/lib/db";
 import { hoyISO } from "@/lib/format";
+import { useNube } from "@/lib/nube/sync";
 import BottomSheet from "@/components/BottomSheet";
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export default function BackupSheet({ abierto, onCerrar }: Props) {
+  const { rol } = useNube();
   const inputRef = useRef<HTMLInputElement>(null);
   const [pendienteDeConfirmar, setPendienteDeConfirmar] = useState<Record<string, string> | null>(
     null
@@ -103,9 +105,9 @@ export default function BackupSheet({ abierto, onCerrar }: Props) {
       ) : (
         <div className="flex flex-col gap-4">
           <p className="text-[12.5px] leading-snug text-ink-faint">
-            Todos tus datos viven únicamente en este dispositivo. Hacer un backup de vez en cuando
-            te protege si algún día el navegador borra el storage (puede pasar en iPhone si no abrís
-            la app por varios días) o si cambiás de celular.
+            {rol
+              ? "Tus datos ya se copian solos en la nube. Si querés, además podés guardarte un archivo con todo."
+              : "Todos tus datos viven únicamente en este dispositivo. Hacer un backup de vez en cuando te protege si algún día el navegador borra el storage o si cambiás de celular."}
           </p>
 
           <button
@@ -127,6 +129,7 @@ export default function BackupSheet({ abierto, onCerrar }: Props) {
           <button
             type="button"
             onClick={elegirArchivo}
+            hidden={rol === "lector"}
             className="ios-press flex items-center gap-3 rounded-ios-lg bg-surface p-3.5 text-left shadow-card"
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-line text-ink-soft">

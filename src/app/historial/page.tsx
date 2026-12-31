@@ -1,8 +1,9 @@
-import { ShieldCheck } from "lucide-react";
 import CategoriasConfigRow from "@/components/configuracion/CategoriasConfigRow";
 import MonedaConfigRow from "@/components/configuracion/MonedaConfigRow";
 import CuentasConfigRow from "@/components/configuracion/CuentasConfigRow";
 import SuscripcionesConfigRow from "@/components/configuracion/SuscripcionesConfigRow";
+import NubeConfigRow from "@/components/nube/NubeConfigRow";
+import NotaPrivacidad from "@/components/nube/NotaPrivacidad";
 import BackupConfigRow from "@/components/configuracion/BackupConfigRow";
 
 export default function ConfiguracionPage() {
@@ -19,17 +20,11 @@ export default function ConfiguracionPage() {
         <SuscripcionesConfigRow />
         <CategoriasConfigRow />
         <MonedaConfigRow />
+        <NubeConfigRow />
         <BackupConfigRow />
       </section>
 
-      {/* Nota de privacidad: refuerza la promesa de almacenamiento 100% local */}
-      <div className="mb-4 flex items-start gap-2.5 rounded-ios bg-accent-soft p-3.5">
-        <ShieldCheck size={18} className="mt-0.5 shrink-0 text-accent" />
-        <p className="text-[12.5px] leading-snug text-ink-soft">
-          Todos tus datos se guardan únicamente en este dispositivo. Nada se envía a servidores
-          externos.
-        </p>
-      </div>
+      <NotaPrivacidad />
     </div>
   );
 }

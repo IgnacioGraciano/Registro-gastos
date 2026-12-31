@@ -20,6 +20,8 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
+  // Sólo se guardan los archivos de la app, nunca lo que viaja a Google/Firebase.
+  if (new URL(request.url).origin !== self.location.origin) return;
 
   event.respondWith(
     fetch(request)

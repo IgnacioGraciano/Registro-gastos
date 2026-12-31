@@ -1,4 +1,4 @@
-import { eliminarRaw, escribirRaw, leerRaw, suscribirseAKey } from "./storage";
+import { bloqueadoPorSoloLectura, eliminarRaw, escribirRaw, leerRaw, suscribirseAKey } from "./storage";
 import { generarId } from "./uuid";
 import type { Identificable } from "./types";
 
@@ -58,6 +58,7 @@ export function createCollection<T extends Identificable>(
   }
 
   function persistir(items: T[]): boolean {
+    if (bloqueadoPorSoloLectura()) return false;
     cache = items;
     return escribirRaw(key, JSON.stringify(items));
   }
@@ -88,6 +89,7 @@ export function createCollection<T extends Identificable>(
     const actuales = getAll();
     const siguientes = actuales.filter((item) => item.id !== id);
     if (siguientes.length === actuales.length) return false; // no existía
+    if (bloqueadoPorSoloLectura()) return false;
     if (siguientes.length === 0) {
       eliminarRaw(key);
       cache = [];

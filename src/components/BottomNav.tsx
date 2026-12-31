@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Plus, BarChart3, Settings } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useNube } from "@/lib/nube/sync";
 
 type Tab = {
   href: string;
@@ -26,6 +27,9 @@ function isActive(pathname: string, href: string) {
 
 export default function BottomNav() {
   const pathname = usePathname();
+  // Donde sólo se mira no se puede cargar: se saca el botón de Nueva Carga.
+  const soloMira = useNube().rol === "lector";
+  const tabs = soloMira ? TABS.filter((tab) => !tab.isFab) : TABS;
 
   return (
     <nav
@@ -34,8 +38,8 @@ export default function BottomNav() {
       style={{ height: "calc(var(--tabbar-height) + var(--safe-bottom))" }}
       aria-label="Navegación principal"
     >
-      <div className="grid h-[var(--tabbar-height)] grid-cols-4">
-        {TABS.map((tab) => {
+      <div className={`grid h-[var(--tabbar-height)] ${soloMira ? "grid-cols-3" : "grid-cols-4"}`}>
+        {tabs.map((tab) => {
           const active = isActive(pathname, tab.href);
           const Icon = tab.icon;
 

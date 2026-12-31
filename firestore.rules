@@ -1,0 +1,13 @@
+rules_version = '2';
+// Copia de referencia: las reglas que valen son las publicadas en la consola de Firebase.
+// Ahí se reemplaza TU-CORREO por el correo real (acá no va, porque el repo es público).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email == 'TU-CORREO@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+  }
+}

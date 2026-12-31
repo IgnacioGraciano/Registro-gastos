@@ -45,7 +45,14 @@ export {
   eliminarBilleteraSegura,
   motivoNoSePuedeEliminarBilletera,
 } from "./eliminarBilletera";
-export { exportarTodoElStorage, importarTodoElStorage } from "./storage";
+export {
+  EVENTO_CAMBIO,
+  EVENTO_SOLO_LECTURA,
+  exportarTodoElStorage,
+  hayDatosLocales,
+  importarTodoElStorage,
+  vaciarStorage,
+} from "./storage";
 export { procesarDebitosPendientes } from "./debitos";
 export type { ResultadoDebito } from "./debitos";
 

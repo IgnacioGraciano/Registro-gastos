@@ -12,7 +12,14 @@
  * reimplementar estas 4 funciones.
  */
 
+import { esLector, guardar, marcarCambio, nuevoId } from "@/lib/nube/local";
+
 type Listener = () => void;
+
+/** Se dispara en `window` cuando cambian los datos locales (lo escucha la copia en la nube). */
+export const EVENTO_CAMBIO = "gg-cambio";
+/** Se dispara en `window` cuando se quiso modificar algo en un dispositivo que sólo mira. */
+export const EVENTO_SOLO_LECTURA = "gg-solo-lectura";
 
 const PREFIJO = "gg:"; // namespace para no colisionar con otras apps en el mismo dominio
 const listenersPorKey = new Map<string, Set<Listener>>();
@@ -44,6 +51,23 @@ export function suscribirseAKey(key: string, listener: Listener): () => void {
   return () => listenersPorKey.get(k)?.delete(listener);
 }
 
+/** true si este dispositivo no puede modificar datos (y avisa a la UI). */
+export function bloqueadoPorSoloLectura(): boolean {
+  if (!esNavegador() || !esLector()) return false;
+  window.dispatchEvent(new Event(EVENTO_SOLO_LECTURA));
+  return true;
+}
+
+function avisarCambio(): void {
+  marcarCambio();
+  window.dispatchEvent(new Event(EVENTO_CAMBIO));
+}
+
+/** true si la app ya guardó algo alguna vez en este dispositivo. */
+export function hayDatosLocales(): boolean {
+  return Object.keys(exportarTodoElStorage()).length > 0;
+}
+
 export function leerRaw(key: string): string | null {
   if (!esNavegador()) return null;
   try {
@@ -57,10 +81,11 @@ export function leerRaw(key: string): string | null {
 }
 
 export function escribirRaw(key: string, valor: string): boolean {
-  if (!esNavegador()) return false;
+  if (!esNavegador() || bloqueadoPorSoloLectura()) return false;
   try {
     window.localStorage.setItem(clave(key), valor);
     notificar(clave(key));
+    avisarCambio();
     return true;
   } catch (error) {
     console.error(`[storage] No se pudo escribir "${key}" (¿quota llena?):`, error);
@@ -69,10 +94,11 @@ export function escribirRaw(key: string, valor: string): boolean {
 }
 
 export function eliminarRaw(key: string): void {
-  if (!esNavegador()) return;
+  if (!esNavegador() || bloqueadoPorSoloLectura()) return;
   try {
     window.localStorage.removeItem(clave(key));
     notificar(clave(key));
+    avisarCambio();
   } catch (error) {
     console.error(`[storage] No se pudo eliminar "${key}":`, error);
   }
@@ -80,11 +106,8 @@ export function eliminarRaw(key: string): void {
 
 /**
  * Vuelca TODO lo que la app guardó en localStorage (todas las claves con el
- * prefijo `gg:`) a un objeto plano. Es la base del backup exportable: como
- * todos los datos viven sólo en este dispositivo/navegador, esta es la
- * única forma de protegerlos contra que el navegador los borre (ej. iOS
- * puede liberar el storage de una app instalada si no se abre en varios
- * días) o de llevarlos a otro dispositivo.
+ * prefijo `gg:`) a un objeto plano. Es la base del backup exportable y
+ * también de la copia en la nube (ver lib/nube).
  */
 export function exportarTodoElStorage(): Record<string, string> {
   if (!esNavegador()) return {};
@@ -119,18 +142,29 @@ export function importarTodoElStorage(datos: Record<string, string>): void {
   // Reemplazo real: primero se borran TODAS las claves propias actuales. Una
   // colección vacía no se exporta (su clave no existe), así que sin este paso
   // lo que hubiera hoy en esa colección sobreviviría mezclado con el backup.
-  const clavesActuales: string[] = [];
-  for (let i = 0; i < window.localStorage.length; i++) {
-    const key = window.localStorage.key(i);
-    if (key && key.startsWith(PREFIJO)) clavesActuales.push(key);
-  }
-  clavesActuales.forEach((key) => window.localStorage.removeItem(key));
+  const previos = exportarTodoElStorage();
+  const borrarPropios = () =>
+    Object.keys(exportarTodoElStorage()).forEach((key) => window.localStorage.removeItem(key));
+  borrarPropios();
 
-  for (const [key, valor] of entradas) {
-    try {
-      window.localStorage.setItem(key, valor);
-    } catch (error) {
-      console.error(`[storage] No se pudo restaurar "${key}":`, error);
-    }
+  try {
+    for (const [key, valor] of entradas) window.localStorage.setItem(key, valor);
+  } catch (error) {
+    // No entró todo (storage lleno): se vuelve a lo que había, para no quedar a medias.
+    console.error("[storage] No se pudieron restaurar los datos:", error);
+    borrarPropios();
+    for (const [key, valor] of Object.entries(previos)) window.localStorage.setItem(key, valor);
+    throw new Error("No hay espacio en este dispositivo para guardar esos datos.");
   }
+
+  // Son otros datos: la próxima copia en la nube va aparte, sin pisar la de hoy.
+  guardar("serie", nuevoId());
+  marcarCambio();
+  listenersPorKey.forEach((_, key) => notificar(key));
+}
+
+/** Borra todos los datos de la app de este dispositivo (al cerrar sesión donde sólo se miraba). */
+export function vaciarStorage(): void {
+  if (!esNavegador()) return;
+  Object.keys(exportarTodoElStorage()).forEach((key) => window.localStorage.removeItem(key));
 }
