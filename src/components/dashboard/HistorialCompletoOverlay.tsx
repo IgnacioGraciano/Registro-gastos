@@ -7,17 +7,14 @@ import {
   billeterasRepo,
   categoriasRepo,
   eliminarMovimiento,
-  prestamosRepo,
   transaccionesRepo,
   useCollection,
   NOMBRE_CATEGORIA_PRESTAMO,
-  type Prestamo,
   type Transaccion,
 } from "@/lib/db";
 import { compararRecientePrimero } from "@/lib/db/orden";
 import { ID_SIN_CATEGORIA, inicioDeMes } from "@/lib/dashboard";
 import MovimientoRow from "./MovimientoRow";
-import PrestamoRow from "./PrestamoRow";
 import EditarMovimientoSheet from "./EditarMovimientoSheet";
 
 interface Props {
@@ -31,10 +28,6 @@ interface Props {
   desdeHasta?: { desde: string; hasta: string };
 }
 
-type ItemHistorial =
-  | { tipo: "transaccion"; transaccion: Transaccion; fecha: string; creadoEn?: number }
-  | { tipo: "prestamo"; prestamo: Prestamo; fecha: string; creadoEn?: number };
-
 export default function HistorialCompletoOverlay({
   abierto,
   onCerrar,
@@ -46,7 +39,6 @@ export default function HistorialCompletoOverlay({
   const transacciones = useCollection(transaccionesRepo);
   const billeteras = useCollection(billeterasRepo);
   const categorias = useCollection(categoriasRepo);
-  const prestamos = useCollection(prestamosRepo);
   const [enEdicion, setEnEdicion] = useState<Transaccion | null>(null);
 
   // Se renderiza en `#app-overlays` (igual que BottomSheet) y no en el lugar
@@ -62,50 +54,27 @@ export default function HistorialCompletoOverlay({
   const desde = desdeHasta?.desde ?? (soloMesActual ? inicioDeMes() : null);
   const hasta = desdeHasta?.hasta ?? null;
 
-  // El capital de un préstamo (prestarlo y recuperarlo) es un movimiento de
-  // plata propio, no un ingreso/gasto real: no queda registro en el
-  // historial, prestado o ya saldado. Sólo dejan rastro la ganancia o la
-  // pérdida real de un préstamo (categorías separadas, sin excluir acá).
+  // La plata que le das a alguien y te devuelve es un movimiento propio, no un
+  // ingreso/gasto real: se ve en "Me deben", no acá. Sólo dejan rastro lo que
+  // te devolvieron de más y lo que pasaste a gasto (categorías separadas).
   const idCategoriaPrestamo = categoriasRepo
     .getAll()
     .find((c) => c.nombre === NOMBRE_CATEGORIA_PRESTAMO)?.id;
 
-  const transaccionesFiltradas = transacciones.filter((t) => {
-    if (idCategoriaPrestamo && t.categoriaId === idCategoriaPrestamo) return false;
-    if (categoriaId === ID_SIN_CATEGORIA) {
-      // "Sin categoría": movimientos cuya categoría fue eliminada.
-      if (categorias.some((c) => c.id === t.categoriaId)) return false;
-    } else if (categoriaId && t.categoriaId !== categoriaId) {
-      return false;
-    }
-    if (desde && t.fecha < desde) return false;
-    if (hasta && t.fecha > hasta) return false;
-    return true;
-  });
-
-  const prestamosFiltrados = categoriaId
-    ? []
-    : prestamos.filter((p) => {
-        if (prestamosRepo.montoPendiente(p) <= 0) return false;
-        if (desde && p.fecha < desde) return false;
-        if (hasta && p.fecha > hasta) return false;
-        return true;
-      });
-
-  const items: ItemHistorial[] = [
-    ...transaccionesFiltradas.map((t) => ({
-      tipo: "transaccion" as const,
-      transaccion: t,
-      fecha: t.fecha,
-      creadoEn: t.creadoEn,
-    })),
-    ...prestamosFiltrados.map((p) => ({
-      tipo: "prestamo" as const,
-      prestamo: p,
-      fecha: p.fecha,
-      creadoEn: p.creadoEn,
-    })),
-  ].sort(compararRecientePrimero);
+  const items = transacciones
+    .filter((t) => {
+      if (idCategoriaPrestamo && t.categoriaId === idCategoriaPrestamo) return false;
+      if (categoriaId === ID_SIN_CATEGORIA) {
+        // "Sin categoría": movimientos cuya categoría fue eliminada.
+        if (categorias.some((c) => c.id === t.categoriaId)) return false;
+      } else if (categoriaId && t.categoriaId !== categoriaId) {
+        return false;
+      }
+      if (desde && t.fecha < desde) return false;
+      if (hasta && t.fecha > hasta) return false;
+      return true;
+    })
+    .sort(compararRecientePrimero);
 
   return createPortal(
     <div className="pointer-events-auto absolute inset-0 z-[80] flex flex-col bg-surface-base">
@@ -131,24 +100,16 @@ export default function HistorialCompletoOverlay({
         ) : (
           <>
             <div className="flex flex-col gap-2">
-              {items.map((item) =>
-                item.tipo === "prestamo" ? (
-                  <PrestamoRow
-                    key={`prestamo-${item.prestamo.id}`}
-                    prestamo={item.prestamo}
-                    billetera={billeteras.find((b) => b.id === item.prestamo.billeteraId)}
-                  />
-                ) : (
-                  <MovimientoRow
-                    key={item.transaccion.id}
-                    transaccion={item.transaccion}
-                    billetera={billeteras.find((b) => b.id === item.transaccion.billeteraId)}
-                    categoria={categorias.find((c) => c.id === item.transaccion.categoriaId)}
-                    onEliminar={() => eliminarMovimiento(item.transaccion.id)}
-                    onEditar={() => setEnEdicion(item.transaccion)}
-                  />
-                )
-              )}
+              {items.map((t) => (
+                <MovimientoRow
+                  key={t.id}
+                  transaccion={t}
+                  billetera={billeteras.find((b) => b.id === t.billeteraId)}
+                  categoria={categorias.find((c) => c.id === t.categoriaId)}
+                  onEliminar={() => eliminarMovimiento(t.id)}
+                  onEditar={() => setEnEdicion(t)}
+                />
+              ))}
             </div>
             <p className="px-1 pb-[calc(var(--tabbar-height)+var(--safe-bottom)+8px)] pt-3 text-center text-[11.5px] text-ink-faint">
               Tocá un movimiento para editarlo. Deslizá hacia la izquierda para eliminarlo.

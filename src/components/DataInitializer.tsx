@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
-import { inicializarDatosBase, procesarDebitosPendientes, migrarPrestamosZustand } from "@/lib/db";
+import {
+  inicializarDatosBase,
+  migrarPrestamosAPersonas,
+  migrarPrestamosZustand,
+  procesarDebitosPendientes,
+} from "@/lib/db";
 
 /**
  * No renderiza nada visible. Al montar la app (una vez por sesión):
@@ -14,6 +19,7 @@ export default function DataInitializer() {
   useEffect(() => {
     inicializarDatosBase();
     migrarPrestamosZustand();
+    migrarPrestamosAPersonas();
 
     const resultados = procesarDebitosPendientes();
     if (resultados.length > 0) {

@@ -1,5 +1,6 @@
 import { billeterasRepo } from "./billeteras";
 import { categoriasRepo } from "./categorias";
+import { buscarParPerdida } from "./meDeben";
 import { transaccionesRepo } from "./transacciones";
 import { generarId } from "./uuid";
 import { NOMBRE_CATEGORIA_TRANSFERENCIA } from "./seed";
@@ -125,12 +126,15 @@ export function buscarParTransferencia(t: Transaccion): Transaccion | undefined 
 /**
  * Elimina un movimiento del historial. Si es una pata de una transferencia,
  * elimina también la otra: borrar una sola dejaría plata "desaparecida" de
- * una cuenta sin que vuelva a la otra.
+ * una cuenta sin que vuelva a la otra. Lo mismo con una deuda pasada a gasto
+ * (al borrarla, la persona te vuelve a deber esa plata).
  */
 export function eliminarMovimiento(id: string): boolean {
   const transaccion = transaccionesRepo.getById(id);
   if (!transaccion) return false;
-  const par = esTransferencia(transaccion) ? buscarParTransferencia(transaccion) : undefined;
+  const par = esTransferencia(transaccion)
+    ? buscarParTransferencia(transaccion)
+    : buscarParPerdida(transaccion);
   const eliminada = transaccionesRepo.eliminar(id);
   if (eliminada && par) transaccionesRepo.eliminar(par.id);
   return eliminada;

@@ -37,7 +37,9 @@ export function esTransaccion(v: unknown): v is Transaccion {
     esString(v.categoriaId) &&
     esString(v.descripcion) &&
     esFechaISO(v.fecha) &&
-    (v.transferenciaId === undefined || esString(v.transferenciaId))
+    (v.transferenciaId === undefined || esString(v.transferenciaId)) &&
+    (v.persona === undefined || esString(v.persona)) &&
+    (v.perdidaId === undefined || esString(v.perdidaId))
   );
 }
 

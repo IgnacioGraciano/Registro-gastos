@@ -28,6 +28,13 @@ export interface Transaccion {
    * transferencias viejas no lo tienen (ver `buscarParTransferencia`).
    */
   transferenciaId?: string;
+  /**
+   * Nombre de la persona a la que le diste esta plata o que te la devolvió
+   * (ver lib/db/meDeben.ts). OPCIONAL: sólo en movimientos de "Me deben".
+   */
+  persona?: string;
+  /** Sólo en las dos patas de una deuda pasada a gasto: ambas comparten el mismo valor. */
+  perdidaId?: string;
 }
 
 export interface Billetera {
@@ -84,7 +91,7 @@ export interface Presupuesto {
   montoMensual: number;
 }
 
-/** Préstamo activo: dinero prestado a otra persona, pendiente de cobro. */
+/** Préstamo en el formato VIEJO: sólo se usa para migrarlo a "Me deben" (ver migrarPrestamos.ts). */
 export interface Prestamo {
   id: string; // UUID v4
   persona: string;
