@@ -3,6 +3,7 @@ import { esTransaccion } from "./validators";
 import type { Transaccion } from "./types";
 import { billeterasRepo } from "./billeteras";
 import { compararRecientePrimero } from "./orden";
+import { todoONada } from "./storage";
 
 const KEY = "transacciones";
 const base = createCollection<Transaccion>(KEY, esTransaccion);
@@ -46,11 +47,13 @@ export const transaccionesRepo = {
 
   /** Crea la transacción y aplica su efecto (+/-) sobre el saldo de la billetera. */
   crear(data: Omit<Transaccion, "id" | "descripcion" | "creadoEn"> & { descripcion?: string }): Transaccion {
-    const completa = { descripcion: "", ...data, creadoEn: Date.now() };
-    validar(completa);
-    const nueva = base.create(completa);
-    billeterasRepo.ajustarSaldo(nueva.billeteraId, signo(nueva.tipo) * nueva.monto);
-    return nueva;
+    return todoONada(() => {
+      const completa = { descripcion: "", ...data, creadoEn: Date.now() };
+      validar(completa);
+      const nueva = base.create(completa);
+      billeterasRepo.ajustarSaldo(nueva.billeteraId, signo(nueva.tipo) * nueva.monto);
+      return nueva;
+    });
   },
 
   /**
@@ -59,35 +62,39 @@ export const transaccionesRepo = {
    * nunca quede desincronizado.
    */
   actualizar(id: string, patch: Partial<Omit<Transaccion, "id">>): Transaccion | null {
-    const anterior = base.getById(id);
-    if (!anterior) return null;
+    return todoONada(() => {
+      const anterior = base.getById(id);
+      if (!anterior) return null;
 
-    const siguiente = { ...anterior, ...patch };
-    validar(siguiente);
+      const siguiente = { ...anterior, ...patch };
+      validar(siguiente);
 
-    // 1. revertir el efecto que tenía la transacción original
-    billeterasRepo.ajustarSaldo(anterior.billeteraId, -signo(anterior.tipo) * anterior.monto);
+      // 1. revertir el efecto que tenía la transacción original
+      billeterasRepo.ajustarSaldo(anterior.billeteraId, -signo(anterior.tipo) * anterior.monto);
 
-    // 2. guardar los nuevos datos
-    const actualizada = base.update(id, patch);
+      // 2. guardar los nuevos datos
+      const actualizada = base.update(id, patch);
 
-    // 3. aplicar el efecto nuevo (puede ser en otra billetera si billeteraId cambió)
-    if (actualizada) {
-      billeterasRepo.ajustarSaldo(actualizada.billeteraId, signo(actualizada.tipo) * actualizada.monto);
-    }
+      // 3. aplicar el efecto nuevo (puede ser en otra billetera si billeteraId cambió)
+      if (actualizada) {
+        billeterasRepo.ajustarSaldo(actualizada.billeteraId, signo(actualizada.tipo) * actualizada.monto);
+      }
 
-    return actualizada;
+      return actualizada;
+    });
   },
 
   /** Elimina la transacción y revierte su efecto sobre el saldo de la billetera. */
   eliminar(id: string): boolean {
-    const transaccion = base.getById(id);
-    if (!transaccion) return false;
-    const eliminada = base.remove(id);
-    if (eliminada) {
-      billeterasRepo.ajustarSaldo(transaccion.billeteraId, -signo(transaccion.tipo) * transaccion.monto);
-    }
-    return eliminada;
+    return todoONada(() => {
+      const transaccion = base.getById(id);
+      if (!transaccion) return false;
+      const eliminada = base.remove(id);
+      if (eliminada) {
+        billeterasRepo.ajustarSaldo(transaccion.billeteraId, -signo(transaccion.tipo) * transaccion.monto);
+      }
+      return eliminada;
+    });
   },
 
   /** Todas las transacciones de una billetera puntual, más recientes primero. */

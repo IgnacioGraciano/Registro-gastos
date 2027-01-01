@@ -13,11 +13,13 @@ import {
   useCollection,
   type Transaccion,
 } from "@/lib/db";
-import { ayerISO, hoyISO } from "@/lib/format";
+import { ayerISO, hoyISO, numeroARaw, rawANumero } from "@/lib/format";
 import { useCategoriasOrdenadas } from "@/lib/useCategoriasOrdenadas";
 import { categoriaAplicaA, esCategoriaElegible } from "@/lib/categoria-filtros";
 import { obtenerIconoCategoria } from "@/lib/icons";
 import BottomSheet from "@/components/BottomSheet";
+import Confirmacion from "@/components/Confirmacion";
+import CampoMonto from "@/components/CampoMonto";
 
 interface Props {
   transaccion: Transaccion | null;
@@ -38,16 +40,18 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
   const [opcionFecha, setOpcionFecha] = useState<OpcionFecha>("hoy");
   const [fechaOtra, setFechaOtra] = useState(hoyISO());
   const [error, setError] = useState<string | null>(null);
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false);
 
   // Cada vez que se abre con un movimiento distinto, precarga sus datos.
   useEffect(() => {
     if (!transaccion) return;
     setTipo(transaccion.tipo);
-    setMontoStr(String(transaccion.monto));
+    setMontoStr(numeroARaw(transaccion.monto));
     setBilleteraId(transaccion.billeteraId);
     setCategoriaId(transaccion.categoriaId);
     setDescripcion(transaccion.descripcion);
     setError(null);
+    setConfirmarEliminar(false);
 
     if (transaccion.fecha === hoyISO()) {
       setOpcionFecha("hoy");
@@ -71,7 +75,7 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
     (c) => esCategoriaElegible(c) && categoriaAplicaA(c, tipo)
   );
 
-  const monto = parseFloat(montoStr.replace(",", "."));
+  const monto = rawANumero(montoStr);
   const fechaFinal = opcionFecha === "hoy" ? hoyISO() : opcionFecha === "ayer" ? ayerISO() : fechaOtra;
   const puedeGuardar = Number.isFinite(monto) && monto > 0 && billeteraId !== null && categoriaId !== null;
 
@@ -114,8 +118,13 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
 
   function eliminar() {
     if (!transaccion) return;
-    eliminarMovimiento(transaccion.id);
-    onCerrar();
+    try {
+      eliminarMovimiento(transaccion.id);
+      onCerrar();
+    } catch (err) {
+      setConfirmarEliminar(false);
+      setError(err instanceof Error ? err.message : "No se pudo eliminar el movimiento.");
+    }
   }
 
   return (
@@ -124,6 +133,18 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
       onCerrar={onCerrar}
       titulo={esTransf ? "Editar transferencia" : "Editar movimiento"}
       footer={
+        confirmarEliminar ? (
+          <Confirmacion
+            texto={
+              esTransf
+                ? "¿Eliminar la transferencia? Se borra de las dos cuentas."
+                : "¿Eliminar este movimiento? No se puede deshacer."
+            }
+            accion="Sí, eliminar"
+            onCancelar={() => setConfirmarEliminar(false)}
+            onConfirmar={eliminar}
+          />
+        ) : (
         <>
           <button
             type="button"
@@ -137,13 +158,14 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
           </button>
           <button
             type="button"
-            onClick={eliminar}
+            onClick={() => setConfirmarEliminar(true)}
             className="ios-press mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-ios py-2 text-[13px] font-semibold text-expense"
           >
             <Trash2 size={14} />
             {esTransf ? "Eliminar transferencia" : "Eliminar movimiento"}
           </button>
         </>
+        )
       }
     >
       <div className="flex flex-col gap-4">
@@ -181,11 +203,10 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
         {/* Monto */}
         <div>
           <p className="mb-2 text-[13px] font-semibold text-ink">Monto</p>
-          <input
-            type="number"
-            inputMode="decimal"
-            value={montoStr}
-            onChange={(e) => setMontoStr(e.target.value)}
+          <CampoMonto
+            raw={montoStr}
+            onCambio={setMontoStr}
+            etiqueta="Monto"
             className={`figure-amount w-full rounded-ios bg-surface p-3.5 text-center text-[22px] font-semibold shadow-card outline-none ${
               esTransf ? "text-ink" : tipo === "gasto" ? "text-expense" : "text-accent"
             }`}

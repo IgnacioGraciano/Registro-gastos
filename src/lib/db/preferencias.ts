@@ -45,7 +45,6 @@ export function obtenerPreferencias(): Preferencias {
 export function actualizarMoneda(moneda: Moneda): void {
   if (bloqueadoPorSoloLectura()) return;
   const siguientes: Preferencias = { ...obtenerPreferencias(), moneda };
-  cache = siguientes;
   escribirRaw(KEY, JSON.stringify(siguientes));
 }
 

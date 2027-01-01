@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { ArrowRightLeft, Check, Wallet } from "lucide-react";
 import type { Billetera } from "@/lib/db";
 import { registrarTransferencia, useMoneda } from "@/lib/db";
-import { formatMonto } from "@/lib/format";
+import { formatMonto, rawANumero } from "@/lib/format";
 import BottomSheet from "@/components/BottomSheet";
+import CampoMonto from "@/components/CampoMonto";
 
 interface Props {
   abierto: boolean;
@@ -32,7 +33,7 @@ export default function TransferenciaModal({ abierto, onCerrar, billeteras }: Pr
     }
   }, [abierto]);
 
-  const monto = parseFloat(montoStr.replace(",", "."));
+  const monto = rawANumero(montoStr);
   const puedeConfirmar = origenId !== null && destinoId !== null && Number.isFinite(monto) && monto > 0;
 
   function confirmar() {
@@ -148,12 +149,10 @@ export default function TransferenciaModal({ abierto, onCerrar, billeteras }: Pr
           {/* Monto */}
           <div>
             <p className="mb-2 text-[13px] font-semibold text-ink">Monto</p>
-            <input
-              type="number"
-              inputMode="decimal"
-              value={montoStr}
-              onChange={(e) => setMontoStr(e.target.value)}
-              placeholder="$0"
+            <CampoMonto
+              raw={montoStr}
+              onCambio={setMontoStr}
+              etiqueta="Monto"
               className="figure-amount w-full rounded-ios bg-surface p-3.5 text-center text-[22px] font-semibold text-ink shadow-card outline-none placeholder:text-ink-faint"
             />
           </div>

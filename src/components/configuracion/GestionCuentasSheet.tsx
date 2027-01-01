@@ -10,8 +10,9 @@ import {
   useCollection,
   useMoneda,
 } from "@/lib/db";
-import { formatMonto } from "@/lib/format";
+import { formatMonto, numeroARaw, rawANumero } from "@/lib/format";
 import BottomSheet from "@/components/BottomSheet";
+import CampoMonto from "@/components/CampoMonto";
 
 interface Props {
   abierto: boolean;
@@ -34,20 +35,23 @@ export default function GestionCuentasSheet({ abierto, onCerrar }: Props) {
 
   function empezarEdicion(id: string, saldoActual: number) {
     setEditandoId(id);
-    setSaldoEditado(String(saldoActual));
+    setSaldoEditado(numeroARaw(saldoActual));
     setError(null);
   }
 
   function guardarSaldoEditado() {
     if (!editandoId) return;
-    const nuevoSaldo = parseFloat(saldoEditado.replace(",", "."));
-    if (!Number.isFinite(nuevoSaldo)) {
+    if (!/\d/.test(saldoEditado)) {
       setError("Ingresá un número válido.");
       return;
     }
-    billeterasRepo.establecerSaldo(editandoId, nuevoSaldo);
-    setEditandoId(null);
-    setError(null);
+    try {
+      billeterasRepo.establecerSaldo(editandoId, rawANumero(saldoEditado));
+      setEditandoId(null);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo guardar el saldo.");
+    }
   }
 
   /** Primer toque en el tacho: o avisa por qué no se puede, o pide confirmación. */
@@ -76,9 +80,8 @@ export default function GestionCuentasSheet({ abierto, onCerrar }: Props) {
   function crear() {
     const nombre = nombreNueva.trim();
     if (!nombre) return;
-    const saldoInicial = saldoNueva.trim() === "" ? 0 : parseFloat(saldoNueva.replace(",", "."));
     try {
-      billeterasRepo.crear(nombre, Number.isFinite(saldoInicial) ? saldoInicial : 0);
+      billeterasRepo.crear(nombre, rawANumero(saldoNueva));
       setNombreNueva("");
       setSaldoNueva("");
       setError(null);
@@ -112,12 +115,12 @@ export default function GestionCuentasSheet({ abierto, onCerrar }: Props) {
 
                   {editando ? (
                     <>
-                      <input
+                      <CampoMonto
+                        raw={saldoEditado}
+                        onCambio={setSaldoEditado}
+                        etiqueta={`Saldo de ${b.nombre}`}
+                        permiteNegativo
                         autoFocus
-                        type="number"
-                        inputMode="decimal"
-                        value={saldoEditado}
-                        onChange={(e) => setSaldoEditado(e.target.value)}
                         className="figure-amount w-24 rounded-ios bg-surface-base p-1.5 text-right text-[13px] outline-none"
                       />
                       <button
@@ -207,14 +210,14 @@ export default function GestionCuentasSheet({ abierto, onCerrar }: Props) {
               onChange={(e) => setNombreNueva(e.target.value)}
               placeholder="Nombre, ej: Galicia"
               maxLength={30}
-              className="flex-1 rounded-ios bg-surface-base p-2.5 text-[14px] text-ink outline-none placeholder:text-ink-faint"
+              className="min-w-0 flex-1 rounded-ios bg-surface-base p-2.5 text-[14px] text-ink outline-none placeholder:text-ink-faint"
             />
-            <input
-              type="number"
-              inputMode="decimal"
-              value={saldoNueva}
-              onChange={(e) => setSaldoNueva(e.target.value)}
+            <CampoMonto
+              raw={saldoNueva}
+              onCambio={setSaldoNueva}
+              etiqueta="Saldo inicial"
               placeholder="Saldo"
+              permiteNegativo
               className="figure-amount w-24 rounded-ios bg-surface-base p-2.5 text-right text-[14px] text-ink outline-none placeholder:text-ink-faint"
             />
           </div>
