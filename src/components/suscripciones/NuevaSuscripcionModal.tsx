@@ -13,7 +13,7 @@ import {
 import { hoyISO, numeroARaw, rawANumero } from "@/lib/format";
 import { useCategoriasOrdenadas } from "@/lib/useCategoriasOrdenadas";
 import { categoriaAplicaA, esCategoriaElegible } from "@/lib/categoria-filtros";
-import { obtenerIconoCategoria } from "@/lib/icons";
+import BotonCategoria from "@/components/BotonCategoria";
 import CampoMonto from "@/components/CampoMonto";
 
 interface Props {
@@ -37,7 +37,8 @@ export default function NuevaSuscripcionModal({ abierto, onCerrar, suscripcion }
   const billeteras = useCollection(billeterasRepo);
   // Una suscripción siempre se debita como "gasto": se excluye la categoría de sistema
   // Transferencia y las categorías creadas específicamente para ingresos.
-  const categorias = useCategoriasOrdenadas().filter(
+  const todasLasCategorias = useCategoriasOrdenadas();
+  const categorias = todasLasCategorias.filter(
     (c) => esCategoriaElegible(c) && categoriaAplicaA(c, "gasto")
   );
 
@@ -226,24 +227,16 @@ export default function NuevaSuscripcionModal({ abierto, onCerrar, suscripcion }
             {/* Categoría */}
             <div>
               <p className="mb-2 text-[13px] font-semibold text-ink">Categoría</p>
-              <div className="grid grid-cols-3 gap-2">
-                {categorias.map((c) => {
-                  const Icono = obtenerIconoCategoria(c.icono);
-                  const activa = categoriaId === c.id;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => setCategoriaId(c.id)}
-                      className={`ios-press flex flex-col items-center gap-1.5 rounded-ios p-3 shadow-card ${
-                        activa ? "bg-accent text-white" : "bg-surface text-ink-soft"
-                      }`}
-                    >
-                      <Icono size={20} />
-                      <span className="text-[11px] font-medium leading-tight">{c.nombre}</span>
-                    </button>
-                  );
-                })}
+              <div className="grid grid-cols-4 gap-2">
+                {categorias.map((c) => (
+                  <BotonCategoria
+                    key={c.id}
+                    categoria={c}
+                    todas={todasLasCategorias}
+                    activa={categoriaId === c.id}
+                    onElegir={() => setCategoriaId(c.id)}
+                  />
+                ))}
               </div>
             </div>
 

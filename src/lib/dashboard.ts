@@ -7,6 +7,14 @@ export function inicioDeMes(referencia: Date = new Date()): string {
   return `${anio}-${mes}-01`;
 }
 
+/**
+ * Último día del mes de `referencia`. Hace falta como tope porque las cuotas de
+ * las tarjetas ya están cargadas con fecha de los meses que vienen.
+ */
+export function finDeMes(referencia: Date = new Date()): string {
+  return rangoDePeriodo(inicioDeMes(referencia).slice(0, 7)).hasta;
+}
+
 /** Fecha de hace `dias` días contando hoy como día 0 (ej. haceNDias(6) = "los últimos 7 días"). */
 export function haceNDias(dias: number, referencia: Date = new Date()): string {
   const fecha = new Date(referencia);
@@ -38,25 +46,27 @@ export function esIngresoReal(t: Transaccion, idsExcluidos?: string | Categorias
   return t.tipo === "ingreso" && !excluidos.includes(t.categoriaId);
 }
 
-/** Suma los gastos reales desde `desde` (inclusive) hasta hoy. */
+/** Suma los gastos reales desde `desde` (inclusive) hasta fin de este mes. */
 export function sumarGastosDesde(
   transacciones: Transaccion[],
   desde: string,
   idsExcluidos?: string | CategoriasExcluidas
 ): number {
+  const tope = finDeMes();
   return transacciones
-    .filter((t) => esGastoReal(t, idsExcluidos) && t.fecha >= desde)
+    .filter((t) => esGastoReal(t, idsExcluidos) && t.fecha >= desde && t.fecha <= tope)
     .reduce((acc, t) => acc + t.monto, 0);
 }
 
-/** Suma los ingresos reales desde `desde` (inclusive) hasta hoy. */
+/** Suma los ingresos reales desde `desde` (inclusive) hasta fin de este mes. */
 export function sumarIngresosDesde(
   transacciones: Transaccion[],
   desde: string,
   idsExcluidos?: string | CategoriasExcluidas
 ): number {
+  const tope = finDeMes();
   return transacciones
-    .filter((t) => esIngresoReal(t, idsExcluidos) && t.fecha >= desde)
+    .filter((t) => esIngresoReal(t, idsExcluidos) && t.fecha >= desde && t.fecha <= tope)
     .reduce((acc, t) => acc + t.monto, 0);
 }
 
@@ -194,7 +204,9 @@ export function agruparPorAnio(
 ): ResumenPeriodo[] {
   const totales = new Map<string, { ingreso: number; gasto: number }>();
 
+  const tope = finDeMes(); // las cuotas futuras todavía no cuentan
   for (const t of transacciones) {
+    if (t.fecha > tope) continue;
     const anio = t.fecha.slice(0, 4);
     if (!totales.has(anio)) totales.set(anio, { ingreso: 0, gasto: 0 });
     const acumulado = totales.get(anio)!;
@@ -238,7 +250,8 @@ export function calcularProgresoPresupuestos(
           (t) =>
             t.categoriaId === p.categoriaId &&
             esGastoReal(t, idsExcluidos) &&
-            t.fecha >= desde
+            t.fecha >= desde &&
+            t.fecha <= finDeMes()
         )
         .reduce((acc, t) => acc + t.monto, 0);
       const porcentaje = p.montoMensual > 0 ? (gastado / p.montoMensual) * 100 : 0;

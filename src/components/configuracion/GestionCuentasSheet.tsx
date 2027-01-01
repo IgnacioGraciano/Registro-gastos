@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Pencil, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
+import { ChevronRight, CreditCard, Pencil, Plus, RotateCcw, Trash2, Wallet } from "lucide-react";
 import {
   billeterasRepo,
   contarMovimientosDeBilletera,
@@ -9,10 +9,14 @@ import {
   motivoNoSePuedeEliminarBilletera,
   useCollection,
   useMoneda,
+  type Billetera,
 } from "@/lib/db";
+import { todoONada } from "@/lib/db/storage";
 import { formatMonto, numeroARaw, rawANumero } from "@/lib/format";
 import BottomSheet from "@/components/BottomSheet";
 import CampoMonto from "@/components/CampoMonto";
+import TarjetaFormSheet from "@/components/tarjetas/TarjetaFormSheet";
+import TarjetaOverlay from "@/components/tarjetas/TarjetaOverlay";
 
 interface Props {
   abierto: boolean;
@@ -24,33 +28,42 @@ export default function GestionCuentasSheet({ abierto, onCerrar }: Props) {
   const moneda = useMoneda();
 
   const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [nombreEditado, setNombreEditado] = useState("");
   const [saldoEditado, setSaldoEditado] = useState("");
 
   const [nombreNueva, setNombreNueva] = useState("");
   const [saldoNueva, setSaldoNueva] = useState("");
 
+  const [creandoTarjeta, setCreandoTarjeta] = useState(false);
+  const [tarjetaAbierta, setTarjetaAbierta] = useState<string | null>(null);
+
   const [confirmarReset, setConfirmarReset] = useState(false);
   const [confirmarEliminarId, setConfirmarEliminarId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  function empezarEdicion(id: string, saldoActual: number) {
+  function empezarEdicion({ id, nombre, saldo }: Billetera) {
     setEditandoId(id);
-    setSaldoEditado(numeroARaw(saldoActual));
+    setNombreEditado(nombre);
+    setSaldoEditado(numeroARaw(saldo));
     setError(null);
   }
 
-  function guardarSaldoEditado() {
+  function guardarEdicion() {
     if (!editandoId) return;
     if (!/\d/.test(saldoEditado)) {
       setError("Ingresá un número válido.");
       return;
     }
     try {
-      billeterasRepo.establecerSaldo(editandoId, rawANumero(saldoEditado));
+      const id = editandoId;
+      todoONada(() => {
+        billeterasRepo.renombrar(id, nombreEditado);
+        billeterasRepo.establecerSaldo(id, rawANumero(saldoEditado));
+      });
       setEditandoId(null);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo guardar el saldo.");
+      setError(err instanceof Error ? err.message : "No se pudo guardar la cuenta.");
     }
   }
 
@@ -91,7 +104,14 @@ export default function GestionCuentasSheet({ abierto, onCerrar }: Props) {
   }
 
   function restablecerTodas() {
-    billeteras.forEach((b) => billeterasRepo.establecerSaldo(b.id, 0));
+    // Las tarjetas no: su saldo es lo que falta pagar de cada compra.
+    try {
+      todoONada(() =>
+        billeteras.filter((b) => !b.tarjeta).forEach((b) => billeterasRepo.establecerSaldo(b.id, 0))
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudieron restablecer los saldos.");
+    }
     setConfirmarReset(false);
   }
 
@@ -107,63 +127,87 @@ export default function GestionCuentasSheet({ abierto, onCerrar }: Props) {
             const editando = editandoId === b.id;
             return (
               <div key={b.id} className="rounded-ios bg-surface p-3 shadow-card">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-line text-ink-soft">
-                    <Wallet size={16} />
-                  </span>
-                  <span className="flex-1 text-[14px] font-medium text-ink">{b.nombre}</span>
-
-                  {editando ? (
-                    <>
+                {editando ? (
+                  <div>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={nombreEditado}
+                        onChange={(e) => setNombreEditado(e.target.value)}
+                        aria-label="Nombre de la cuenta"
+                        maxLength={30}
+                        className="min-w-0 flex-1 rounded-ios bg-surface-base p-2.5 text-[14px] text-ink outline-none"
+                      />
                       <CampoMonto
                         raw={saldoEditado}
                         onCambio={setSaldoEditado}
                         etiqueta={`Saldo de ${b.nombre}`}
                         permiteNegativo
-                        autoFocus
-                        className="figure-amount w-24 rounded-ios bg-surface-base p-1.5 text-right text-[13px] outline-none"
+                        className="figure-amount w-32 rounded-ios bg-surface-base p-2.5 text-right text-[14px] text-ink outline-none"
                       />
-                      <button
-                        type="button"
-                        onClick={guardarSaldoEditado}
-                        aria-label="Guardar saldo"
-                        className="ios-press flex h-8 w-8 items-center justify-center rounded-full bg-accent text-white"
-                      >
-                        <Check size={14} />
-                      </button>
+                    </div>
+                    <div className="mt-2 flex gap-2">
                       <button
                         type="button"
                         onClick={() => setEditandoId(null)}
-                        aria-label="Cancelar"
-                        className="ios-press flex h-8 w-8 items-center justify-center rounded-full bg-surface-line text-ink-soft"
+                        className="ios-press flex-1 rounded-ios bg-surface-line py-2 text-[13px] font-semibold text-ink"
                       >
-                        <X size={14} />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <span className="figure-amount text-[14px] font-semibold text-ink">
-                        {formatMonto(b.saldo, moneda)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => empezarEdicion(b.id, b.saldo)}
-                        aria-label={`Editar saldo de ${b.nombre}`}
-                        className="ios-press flex h-8 w-8 items-center justify-center rounded-full bg-surface-line text-ink-soft"
-                      >
-                        <Pencil size={13} />
+                        Cancelar
                       </button>
                       <button
                         type="button"
-                        onClick={() => pedirEliminar(b.id)}
-                        aria-label={`Eliminar ${b.nombre}`}
-                        className="ios-press flex h-8 w-8 items-center justify-center rounded-full bg-expense-soft text-expense"
+                        onClick={guardarEdicion}
+                        className="ios-press flex-1 rounded-ios bg-accent py-2 text-[13px] font-semibold text-white"
                       >
-                        <Trash2 size={13} />
+                        Guardar
                       </button>
-                    </>
-                  )}
-                </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-line text-ink-soft">
+                      {b.tarjeta ? <CreditCard size={16} /> : <Wallet size={16} />}
+                    </span>
+                    {b.tarjeta ? (
+                      <button
+                        type="button"
+                        onClick={() => setTarjetaAbierta(b.id)}
+                        className="ios-press flex min-w-0 flex-1 items-center gap-2 text-left"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[14px] font-medium text-ink">{b.nombre}</span>
+                          <span className="block text-[12px] text-ink-soft">
+                            {b.saldo < 0 ? `Debés ${formatMonto(-b.saldo, moneda)}` : "No debés nada"}
+                          </span>
+                        </span>
+                        <ChevronRight size={16} className="shrink-0 text-ink-soft" />
+                      </button>
+                    ) : (
+                      <>
+                        <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{b.nombre}</span>
+                        <span className="figure-amount text-[14px] font-semibold text-ink">
+                          {formatMonto(b.saldo, moneda)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => empezarEdicion(b)}
+                          aria-label={`Editar ${b.nombre}`}
+                          className="ios-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-line text-ink-soft"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => pedirEliminar(b.id)}
+                      aria-label={`Eliminar ${b.nombre}`}
+                      className="ios-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-expense-soft text-expense"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                )}
 
                 {confirmarEliminarId === b.id && (
                   <div className="mt-3 rounded-ios bg-expense-soft p-3">
@@ -234,6 +278,15 @@ export default function GestionCuentasSheet({ abierto, onCerrar }: Props) {
           </button>
         </div>
 
+        <button
+          type="button"
+          onClick={() => setCreandoTarjeta(true)}
+          className="ios-press flex items-center justify-center gap-2 rounded-ios bg-surface py-3.5 text-[14px] font-semibold text-accent shadow-card"
+        >
+          <CreditCard size={16} />
+          Agregar tarjeta de crédito
+        </button>
+
         {/* Restablecer todo a $0 */}
         {!confirmarReset ? (
           <button
@@ -268,6 +321,8 @@ export default function GestionCuentasSheet({ abierto, onCerrar }: Props) {
           </div>
         )}
       </div>
+      <TarjetaFormSheet abierto={creandoTarjeta} onCerrar={() => setCreandoTarjeta(false)} />
+      <TarjetaOverlay tarjetaId={tarjetaAbierta} onCerrar={() => setTarjetaAbierta(null)} />
     </BottomSheet>
   );
 }

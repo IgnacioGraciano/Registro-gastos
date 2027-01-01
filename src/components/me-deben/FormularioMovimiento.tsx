@@ -28,7 +28,7 @@ interface Props {
 
 export default function FormularioMovimiento({ id, persona, sentido, onGuardado }: Props) {
   const moneda = useMoneda();
-  const billeteras = useCollection(billeterasRepo);
+  const billeteras = useCollection(billeterasRepo).filter((b) => !b.tarjeta);
   const [raw, setRaw] = useState("");
   const [billeteraId, setBilleteraId] = useState<string | null>(null);
   const [fecha, setFecha] = useState(hoyISO());

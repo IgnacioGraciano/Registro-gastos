@@ -9,7 +9,7 @@ import {
   NOMBRE_CATEGORIA_TRANSFERENCIA,
   NOMBRE_CATEGORIA_PRESTAMO,
 } from "@/lib/db";
-import { agruparPorCategoria, inicioDeMes } from "@/lib/dashboard";
+import { agruparPorCategoria, finDeMes, inicioDeMes } from "@/lib/dashboard";
 import { formatMonto } from "@/lib/format";
 import { obtenerIconoCategoria } from "@/lib/icons";
 import { obtenerColorCategoria } from "@/lib/categoria-filtros";
@@ -32,7 +32,8 @@ export default function DistribucionCategorias() {
     categorias,
     inicioDeMes(),
     tipo,
-    [idTransferencia, idPrestamo]
+    [idTransferencia, idPrestamo],
+    finDeMes()
   );
 
   return (

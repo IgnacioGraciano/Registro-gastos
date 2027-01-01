@@ -1,12 +1,13 @@
 import { billeterasRepo } from "./billeteras";
 import { categoriasRepo } from "./categorias";
 import { buscarParPerdida } from "./meDeben";
+import { cuotasDeCompra } from "./tarjetas";
 import { transaccionesRepo } from "./transacciones";
 import { todoONada } from "./storage";
 import { generarId } from "./uuid";
 import { NOMBRE_CATEGORIA_TRANSFERENCIA } from "./seed";
 import type { Transaccion } from "./types";
-import { hoyISO } from "@/lib/format";
+import { hoyISO, nombreMes } from "@/lib/format";
 
 function idCategoriaTransferencia(): string | undefined {
   return categoriasRepo.getAll().find((c) => c.nombre === NOMBRE_CATEGORIA_TRANSFERENCIA)?.id;
@@ -25,7 +26,9 @@ function idCategoriaTransferencia(): string | undefined {
 export function registrarTransferencia(
   origenId: string,
   destinoId: string,
-  monto: number
+  monto: number,
+  /** Sólo si es el pago del resumen de una tarjeta. */
+  pago?: { resumen: NonNullable<Transaccion["resumen"]>; descripcion: string }
 ): void {
   return todoONada(() => {
     if (origenId === destinoId) {
@@ -54,9 +57,10 @@ export function registrarTransferencia(
       tipo: "gasto",
       billeteraId: origen.id,
       categoriaId,
-      descripcion: `Transferencia a ${destino.nombre}`,
+      descripcion: pago?.descripcion ?? `Transferencia a ${destino.nombre}`,
       fecha,
       transferenciaId,
+      ...(pago && { resumen: pago.resumen }),
     });
 
     transaccionesRepo.crear({
@@ -64,10 +68,21 @@ export function registrarTransferencia(
       tipo: "ingreso",
       billeteraId: destino.id,
       categoriaId,
-      descripcion: `Transferencia desde ${origen.nombre}`,
+      descripcion: pago?.descripcion ?? `Transferencia desde ${origen.nombre}`,
       fecha,
       transferenciaId,
+      ...(pago && { resumen: pago.resumen }),
     });
+  });
+}
+
+/** Paga (todo o parte de) el resumen de una tarjeta desde otra cuenta. No cuenta como gasto. */
+export function pagarResumen(tarjetaId: string, mes: string, origenId: string, monto: number): void {
+  const tarjeta = billeterasRepo.getById(tarjetaId);
+  if (!tarjeta) throw new Error("La tarjeta ya no existe.");
+  registrarTransferencia(origenId, tarjetaId, monto, {
+    resumen: { tarjetaId, mes },
+    descripcion: `Pago ${tarjeta.nombre} · ${nombreMes(mes)}`,
   });
 }
 
@@ -136,6 +151,10 @@ export function eliminarMovimiento(id: string): boolean {
   return todoONada(() => {
     const transaccion = transaccionesRepo.getById(id);
     if (!transaccion) return false;
+    if (transaccion.compra) {
+      cuotasDeCompra(transaccion).forEach((c) => transaccionesRepo.eliminar(c.id));
+      return true;
+    }
     const par = esTransferencia(transaccion)
       ? buscarParTransferencia(transaccion)
       : buscarParPerdida(transaccion);

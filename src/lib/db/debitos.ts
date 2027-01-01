@@ -1,6 +1,6 @@
 import { suscripcionesRepo } from "./suscripciones";
 import { todoONada } from "./storage";
-import { transaccionesRepo } from "./transacciones";
+import { guardarMovimiento } from "./tarjetas";
 import { hoyISO } from "@/lib/format";
 
 const LIMITE_PERIODOS_POR_CORRIDA = 36; // salvaguarda anti-loop-infinito ante datos corruptos
@@ -42,7 +42,7 @@ export function procesarDebitosPendientes(): ResultadoDebito[] {
         const actualizada = todoONada(() => {
           // Se registra con la fecha en que correspondía el cobro, no con la fecha de hoy,
           // para que el historial refleje cuándo "debió" pasar el débito.
-          transaccionesRepo.crear({
+          guardarMovimiento({
             monto: suscripcion.monto,
             tipo: "gasto",
             billeteraId: suscripcion.billeteraId,

@@ -10,9 +10,10 @@ const base = createCollection<Transaccion>(KEY, esTransaccion);
 
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
-/** +1 para ingreso, -1 para gasto: así el signo del monto en el saldo siempre es consistente. */
-function signo(tipo: Transaccion["tipo"]): 1 | -1 {
-  return tipo === "ingreso" ? 1 : -1;
+/** Lo que la transacción suma (ingreso) o resta (gasto) al saldo de su cuenta. */
+function efecto(t: Transaccion): number {
+  if (t.yaPagada) return 0;
+  return t.tipo === "ingreso" ? t.monto : -t.monto;
 }
 
 function validar(data: {
@@ -46,12 +47,12 @@ export const transaccionesRepo = {
   ...base,
 
   /** Crea la transacción y aplica su efecto (+/-) sobre el saldo de la billetera. */
-  crear(data: Omit<Transaccion, "id" | "descripcion" | "creadoEn"> & { descripcion?: string }): Transaccion {
+  crear(data: Omit<Transaccion, "id" | "descripcion" | "creadoEn"> & { descripcion?: string; creadoEn?: number }): Transaccion {
     return todoONada(() => {
-      const completa = { descripcion: "", ...data, creadoEn: Date.now() };
+      const completa = { descripcion: "", creadoEn: Date.now(), ...data };
       validar(completa);
       const nueva = base.create(completa);
-      billeterasRepo.ajustarSaldo(nueva.billeteraId, signo(nueva.tipo) * nueva.monto);
+      billeterasRepo.ajustarSaldo(nueva.billeteraId, efecto(nueva));
       return nueva;
     });
   },
@@ -70,14 +71,14 @@ export const transaccionesRepo = {
       validar(siguiente);
 
       // 1. revertir el efecto que tenía la transacción original
-      billeterasRepo.ajustarSaldo(anterior.billeteraId, -signo(anterior.tipo) * anterior.monto);
+      billeterasRepo.ajustarSaldo(anterior.billeteraId, -efecto(anterior));
 
       // 2. guardar los nuevos datos
       const actualizada = base.update(id, patch);
 
       // 3. aplicar el efecto nuevo (puede ser en otra billetera si billeteraId cambió)
       if (actualizada) {
-        billeterasRepo.ajustarSaldo(actualizada.billeteraId, signo(actualizada.tipo) * actualizada.monto);
+        billeterasRepo.ajustarSaldo(actualizada.billeteraId, efecto(actualizada));
       }
 
       return actualizada;
@@ -91,7 +92,7 @@ export const transaccionesRepo = {
       if (!transaccion) return false;
       const eliminada = base.remove(id);
       if (eliminada) {
-        billeterasRepo.ajustarSaldo(transaccion.billeteraId, -signo(transaccion.tipo) * transaccion.monto);
+        billeterasRepo.ajustarSaldo(transaccion.billeteraId, -efecto(transaccion));
       }
       return eliminada;
     });

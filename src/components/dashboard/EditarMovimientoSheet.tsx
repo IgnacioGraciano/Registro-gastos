@@ -1,25 +1,38 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Calendar, Trash2, Wallet } from "lucide-react";
+import { Calendar, CreditCard, Trash2, Wallet } from "lucide-react";
 import {
   billeterasRepo,
   categoriasRepo,
   actualizarPerdida,
   actualizarTransferencia,
+  cuotasDeCompra,
+  editarMovimiento,
   eliminarMovimiento,
+  esTarjeta,
   esTransferencia,
-  transaccionesRepo,
   useCollection,
   type Transaccion,
 } from "@/lib/db";
 import { ayerISO, hoyISO, numeroARaw, rawANumero } from "@/lib/format";
 import { useCategoriasOrdenadas } from "@/lib/useCategoriasOrdenadas";
 import { categoriaAplicaA, esCategoriaElegible } from "@/lib/categoria-filtros";
-import { obtenerIconoCategoria } from "@/lib/icons";
 import BottomSheet from "@/components/BottomSheet";
+import BotonCategoria from "@/components/BotonCategoria";
+import SelectorCuotas from "@/components/tarjetas/SelectorCuotas";
 import Confirmacion from "@/components/Confirmacion";
 import CampoMonto from "@/components/CampoMonto";
+
+/** Qué se borra exactamente: hay movimientos que arrastran a otros. */
+export function preguntaEliminar(t: Transaccion): string {
+  if (t.compra && t.compra.cuotas > 1) {
+    return `¿Eliminar la compra completa? Se borran sus ${t.compra.cuotas} cuotas. No se puede deshacer.`;
+  }
+  if (t.resumen) return "¿Eliminar este pago? El resumen vuelve a quedar sin pagar.";
+  if (esTransferencia(t)) return "¿Eliminar la transferencia? Se borra de las dos cuentas.";
+  return "¿Eliminar este movimiento? No se puede deshacer.";
+}
 
 interface Props {
   transaccion: Transaccion | null;
@@ -36,6 +49,7 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
   const [montoStr, setMontoStr] = useState("");
   const [billeteraId, setBilleteraId] = useState<string | null>(null);
   const [categoriaId, setCategoriaId] = useState<string | null>(null);
+  const [cuotas, setCuotas] = useState(1);
   const [descripcion, setDescripcion] = useState("");
   const [opcionFecha, setOpcionFecha] = useState<OpcionFecha>("hoy");
   const [fechaOtra, setFechaOtra] = useState(hoyISO());
@@ -46,20 +60,26 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
   useEffect(() => {
     if (!transaccion) return;
     setTipo(transaccion.tipo);
-    setMontoStr(numeroARaw(transaccion.monto));
+    // De una compra en cuotas se edita el total, no la cuota que se tocó.
+    const total = transaccion.compra
+      ? cuotasDeCompra(transaccion).reduce((acc, c) => acc + Math.round(c.monto * 100), 0) / 100
+      : transaccion.monto;
+    const fecha = transaccion.compra?.fecha ?? transaccion.fecha;
+    setMontoStr(numeroARaw(total));
+    setCuotas(transaccion.compra?.cuotas ?? 1);
     setBilleteraId(transaccion.billeteraId);
     setCategoriaId(transaccion.categoriaId);
     setDescripcion(transaccion.descripcion);
     setError(null);
     setConfirmarEliminar(false);
 
-    if (transaccion.fecha === hoyISO()) {
+    if (fecha === hoyISO()) {
       setOpcionFecha("hoy");
-    } else if (transaccion.fecha === ayerISO()) {
+    } else if (fecha === ayerISO()) {
       setOpcionFecha("ayer");
     } else {
       setOpcionFecha("otra");
-      setFechaOtra(transaccion.fecha);
+      setFechaOtra(fecha);
     }
   }, [transaccion]);
 
@@ -75,9 +95,14 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
     (c) => esCategoriaElegible(c) && categoriaAplicaA(c, tipo)
   );
 
+  const cuentas = tipo === "gasto" ? billeteras : billeteras.filter((b) => !b.tarjeta);
+  const cuenta = cuentas.find((b) => b.id === billeteraId);
+  const tarjeta = !soloMontoYFecha && esTarjeta(cuenta) ? cuenta : null;
+
   const monto = rawANumero(montoStr);
   const fechaFinal = opcionFecha === "hoy" ? hoyISO() : opcionFecha === "ayer" ? ayerISO() : fechaOtra;
-  const puedeGuardar = Number.isFinite(monto) && monto > 0 && billeteraId !== null && categoriaId !== null;
+  const puedeGuardar = Number.isFinite(monto) && monto > 0 &&
+    (soloMontoYFecha || (cuenta !== undefined && categoriaId !== null && (!tarjeta || cuotas > 0)));
 
   function cambiarTipo(nuevoTipo: "gasto" | "ingreso") {
     setTipo(nuevoTipo);
@@ -102,13 +127,14 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
         onCerrar();
         return;
       }
-      transaccionesRepo.actualizar(transaccion.id, {
+      editarMovimiento(transaccion, {
         tipo,
         monto,
         billeteraId,
         categoriaId,
         descripcion: descripcion.trim(),
         fecha: fechaFinal,
+        cuotas,
       });
       onCerrar();
     } catch (err) {
@@ -135,11 +161,7 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
       footer={
         confirmarEliminar ? (
           <Confirmacion
-            texto={
-              esTransf
-                ? "¿Eliminar la transferencia? Se borra de las dos cuentas."
-                : "¿Eliminar este movimiento? No se puede deshacer."
-            }
+            texto={preguntaEliminar(transaccion)}
             accion="Sí, eliminar"
             onCancelar={() => setConfirmarEliminar(false)}
             onConfirmar={eliminar}
@@ -162,7 +184,7 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
             className="ios-press mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-ios py-2 text-[13px] font-semibold text-expense"
           >
             <Trash2 size={14} />
-            {esTransf ? "Eliminar transferencia" : "Eliminar movimiento"}
+            {transaccion.compra ? "Eliminar compra" : transaccion.resumen ? "Eliminar pago" : esTransf ? "Eliminar transferencia" : "Eliminar movimiento"}
           </button>
         </>
         )
@@ -202,7 +224,7 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
 
         {/* Monto */}
         <div>
-          <p className="mb-2 text-[13px] font-semibold text-ink">Monto</p>
+          <p className="mb-2 text-[13px] font-semibold text-ink">{tarjeta ? "Total de la compra" : "Monto"}</p>
           <CampoMonto
             raw={montoStr}
             onCambio={setMontoStr}
@@ -217,9 +239,9 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
           <>
         {/* Billetera */}
         <div>
-          <p className="mb-2 text-[13px] font-semibold text-ink">Billetera</p>
+          <p className="mb-2 text-[13px] font-semibold text-ink">Cuenta</p>
           <div className="flex flex-wrap gap-2">
-            {billeteras.map((b) => {
+            {cuentas.map((b) => {
               const activa = billeteraId === b.id;
               return (
                 <button
@@ -230,7 +252,7 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
                     activa ? "bg-brand text-white" : "bg-surface text-ink"
                   }`}
                 >
-                  <Wallet size={14} />
+                  {b.tarjeta ? <CreditCard size={14} /> : <Wallet size={14} />}
                   {b.nombre}
                 </button>
               );
@@ -240,29 +262,33 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
           </>
         )}
 
+        {tarjeta && (
+          <SelectorCuotas
+            key={transaccion.id}
+            tarjeta={tarjeta}
+            monto={monto}
+            fecha={fechaFinal}
+            cuotas={cuotas}
+            onCambio={setCuotas}
+            editando
+          />
+        )}
+
         {!soloMontoYFecha && (
           <>
         {/* Categoría */}
         <div>
           <p className="mb-2 text-[13px] font-semibold text-ink">Categoría</p>
-          <div className="grid grid-cols-3 gap-2">
-            {categoriasDisponibles.map((c) => {
-              const Icono = obtenerIconoCategoria(c.icono);
-              const activa = categoriaId === c.id;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setCategoriaId(c.id)}
-                  className={`ios-press flex flex-col items-center gap-1.5 rounded-ios p-3 shadow-card ${
-                    activa ? "bg-accent text-white" : "bg-surface text-ink-soft"
-                  }`}
-                >
-                  <Icono size={18} />
-                  <span className="text-[10.5px] font-medium leading-tight">{c.nombre}</span>
-                </button>
-              );
-            })}
+          <div className="grid grid-cols-4 gap-2">
+            {categoriasDisponibles.map((c) => (
+              <BotonCategoria
+                key={c.id}
+                categoria={c}
+                todas={categorias}
+                activa={categoriaId === c.id}
+                onElegir={() => setCategoriaId(c.id)}
+              />
+            ))}
           </div>
         </div>
           </>
@@ -270,7 +296,7 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
 
         {/* Fecha */}
         <div>
-          <p className="mb-2 text-[13px] font-semibold text-ink">Fecha</p>
+          <p className="mb-2 text-[13px] font-semibold text-ink">{tarjeta ? "Día de la compra" : "Fecha"}</p>
           <div className="flex gap-2">
             {(["hoy", "ayer", "otra"] as const).map((opcion) => {
               const activa = opcionFecha === opcion;
@@ -321,8 +347,9 @@ export default function EditarMovimientoSheet({ transaccion, onCerrar }: Props) 
 
         {esTransf && (
           <p className="text-center text-[12px] leading-snug text-ink-faint">
-            Es una transferencia entre cuentas: el cambio de monto o fecha se aplica a las dos
-            cuentas a la vez. Para cambiar las cuentas, eliminala y hacela de nuevo.
+            {transaccion.resumen
+              ? "Es el pago de un resumen: no cuenta como gasto, porque cada compra ya está contada."
+              : "Es una transferencia entre cuentas: el cambio de monto o fecha se aplica a las dos cuentas a la vez. Para cambiar las cuentas, eliminala y hacela de nuevo."}
           </p>
         )}
 

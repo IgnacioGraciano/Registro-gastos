@@ -162,7 +162,7 @@ export function pasarAGasto(nombre: string, fecha: string): void {
 
     const billeteraId =
       persona.movimientos.find((m) => m.tipo === "gasto" && billeterasRepo.getById(m.billeteraId))
-        ?.billeteraId ?? billeterasRepo.getAll()[0]?.id;
+        ?.billeteraId ?? billeterasRepo.getAll().find((b) => !b.tarjeta)?.id;
     if (!billeteraId) throw new Error("Creá una cuenta antes de pasarlo a gasto.");
 
     const idCapital = idCategoriaSistema(NOMBRE_CATEGORIA_PRESTAMO);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Plus, BarChart3, Settings } from "lucide-react";
+import { Home, List, MoreHorizontal, Plus, BarChart3 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useNube } from "@/lib/nube/sync";
 
@@ -14,10 +14,11 @@ type Tab = {
 };
 
 const TABS: Tab[] = [
-  { href: "/", label: "Dashboard", icon: Home },
-  { href: "/nueva-carga", label: "Nueva Carga", icon: Plus, isFab: true },
+  { href: "/", label: "Inicio", icon: Home },
+  { href: "/movimientos", label: "Movimientos", icon: List },
+  { href: "/nueva-carga", label: "Nueva carga", icon: Plus, isFab: true },
   { href: "/estadisticas", label: "Estadísticas", icon: BarChart3 },
-  { href: "/historial", label: "Configuración", icon: Settings },
+  { href: "/historial", label: "Más", icon: MoreHorizontal },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -31,6 +32,9 @@ export default function BottomNav() {
   const soloMira = useNube().rol === "lector";
   const tabs = soloMira ? TABS.filter((tab) => !tab.isFab) : TABS;
 
+  // Nueva carga usa toda la pantalla y tiene su propio botón para salir.
+  if (isActive(pathname, "/nueva-carga")) return null;
+
   return (
     <nav
       className="glass-tabbar absolute inset-x-0 bottom-0 z-50 border-t border-surface-line
@@ -38,7 +42,7 @@ export default function BottomNav() {
       style={{ height: "calc(var(--tabbar-height) + var(--safe-bottom))" }}
       aria-label="Navegación principal"
     >
-      <div className={`grid h-[var(--tabbar-height)] ${soloMira ? "grid-cols-3" : "grid-cols-4"}`}>
+      <div className={`grid h-[var(--tabbar-height)] ${soloMira ? "grid-cols-4" : "grid-cols-5"}`}>
         {tabs.map((tab) => {
           const active = isActive(pathname, tab.href);
           const Icon = tab.icon;
@@ -55,13 +59,6 @@ export default function BottomNav() {
                 >
                   <Plus size={26} strokeWidth={2.4} className="text-white" />
                 </Link>
-                <span
-                  className={`mb-1.5 text-[10px] font-medium tracking-tight ${
-                    active ? "text-accent" : "text-ink-faint"
-                  }`}
-                >
-                  {tab.label}
-                </span>
               </div>
             );
           }

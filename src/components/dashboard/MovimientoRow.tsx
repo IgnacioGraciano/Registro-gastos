@@ -1,71 +1,83 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import type { Billetera, Categoria, Transaccion } from "@/lib/db";
-import { useMoneda } from "@/lib/db";
-import { formatMonto, formatFechaRelativa } from "@/lib/format";
+import { esTransferencia, useMoneda, type Billetera, type Categoria, type Transaccion } from "@/lib/db";
+import { obtenerColorCategoria } from "@/lib/categoria-filtros";
+import { formatDia, formatMonto } from "@/lib/format";
 import { obtenerIconoCategoria } from "@/lib/icons";
+import { useCategoriasOrdenadas } from "@/lib/useCategoriasOrdenadas";
 
 interface Props {
   transaccion: Transaccion;
   billetera: Billetera | undefined;
   categoria: Categoria | undefined;
-  onEliminar: () => void;
+  /** Para la pantalla de una cuenta, donde repetir su nombre no agrega nada. */
+  ocultarCuenta?: boolean;
+  /** Si no se pasa, la fila no se puede deslizar para eliminar. */
+  onEliminar?: () => void;
   onEditar: () => void;
 }
 
 const ANCHO_ACCION = 76; // px
 
 /**
+ * Fila de una lista de movimientos (va adentro de una tarjeta que las agrupa).
  * Igual patrón que SuscripcionRow: scroll-snap nativo, deslizar a la
- * IZQUIERDA revela la acción de eliminar a la derecha (mismo sentido en
- * toda la app). Tocar el contenido (sin deslizar) abre la edición del
- * movimiento.
+ * IZQUIERDA revela la acción de eliminar a la derecha. Tocar el contenido
+ * (sin deslizar) abre la edición del movimiento.
  */
-export default function MovimientoRow({ transaccion, billetera, categoria, onEliminar, onEditar }: Props) {
+export default function MovimientoRow({ transaccion, billetera, categoria, ocultarCuenta, onEliminar, onEditar }: Props) {
   const moneda = useMoneda();
-  const Icono = categoria ? obtenerIconoCategoria(categoria.icono) : null;
+  const categorias = useCategoriasOrdenadas();
+  const Icono = obtenerIconoCategoria(categoria?.icono ?? "Tag");
+  const color = categoria ? obtenerColorCategoria(categoria, categorias) : "#8FA3C4";
   const esIngreso = transaccion.tipo === "ingreso";
+  const transferencia = esTransferencia(transaccion);
   const titulo = transaccion.descripcion.trim() || categoria?.nombre || "Movimiento";
+  const { compra } = transaccion;
+
+  const detalle = [
+    !ocultarCuenta && (billetera?.nombre ?? "Sin cuenta"),
+    compra && (compra.cuotas > 1 ? `Cuota ${compra.cuota} de ${compra.cuotas}` : "1 pago"),
+    compra && `compra del ${formatDia(compra.fecha)}`,
+    transaccion.descripcion.trim() && !transferencia && categoria?.nombre,
+  ].filter(Boolean);
 
   return (
-    <div className="relative overflow-hidden rounded-ios bg-surface shadow-card">
-      <div
-        className="no-scrollbar overflow-x-auto"
-        style={{ scrollSnapType: "x mandatory", containerType: "inline-size" } as React.CSSProperties}
-      >
-        <div className="flex w-max">
-          {/* Contenido: tocar abre edición */}
-          <button
-            type="button"
-            onClick={onEditar}
-            className="flex shrink-0 items-center gap-3 p-3 text-left"
-            style={{ width: "100cqw", scrollSnapAlign: "start" } as React.CSSProperties}
+    <div
+      className="no-scrollbar overflow-x-auto"
+      style={{ scrollSnapType: "x mandatory", containerType: "inline-size" } as React.CSSProperties}
+    >
+      <div className="flex w-max">
+        {/* Contenido: tocar abre edición */}
+        <button
+          type="button"
+          onClick={onEditar}
+          className="flex shrink-0 items-center gap-3 p-3 text-left"
+          style={{ width: "100cqw", scrollSnapAlign: "start" } as React.CSSProperties}
+        >
+          <span
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+            style={{ backgroundColor: `${color}33` }}
           >
-            <span
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                esIngreso ? "bg-accent-soft text-accent" : "bg-expense-soft text-expense"
-              }`}
-            >
-              {Icono ? <Icono size={18} /> : null}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[14px] font-medium text-ink">{titulo}</p>
-              <p className="truncate text-[12px] text-ink-faint">
-                {billetera?.nombre ?? "—"} · {formatFechaRelativa(transaccion.fecha)}
-              </p>
-            </div>
-            <p
-              className={`figure-amount shrink-0 text-[14px] font-semibold ${
-                esIngreso ? "text-accent" : "text-expense"
-              }`}
-            >
-              {esIngreso ? "+" : "-"}
-              {formatMonto(transaccion.monto, moneda)}
-            </p>
-          </button>
+            <Icono size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14px] font-medium text-ink">{titulo}</span>
+            <span className="block truncate text-[12px] text-ink-soft">{detalle.join(" · ")}</span>
+          </span>
+          <span
+            className={`figure-amount shrink-0 text-[14px] font-semibold ${
+              transferencia ? "text-ink-soft" : esIngreso ? "text-accent" : "text-ink"
+            }`}
+          >
+            {esIngreso ? "+" : "−"}
+            {formatMonto(transaccion.monto, moneda)}
+          </span>
+        </button>
 
-          {/* Acción de eliminar: oculta a la derecha, se revela deslizando a la izquierda */}
+        {/* Acción de eliminar: oculta a la derecha, se revela deslizando a la izquierda */}
+        {onEliminar && (
           <button
             type="button"
             onClick={onEliminar}
@@ -75,7 +87,7 @@ export default function MovimientoRow({ transaccion, billetera, categoria, onEli
           >
             <Trash2 size={20} />
           </button>
-        </div>
+        )}
       </div>
     </div>
   );

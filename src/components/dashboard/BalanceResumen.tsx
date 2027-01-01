@@ -16,7 +16,8 @@ import { inicioDeMes, sumarGastosDesde, sumarIngresosDesde } from "@/lib/dashboa
 import TransferenciaModal from "./TransferenciaModal";
 
 export default function BalanceResumen() {
-  const billeteras = useCollection(billeterasRepo);
+  // Una tarjeta no tiene plata para transferir: se paga desde su propia pantalla.
+  const billeteras = useCollection(billeterasRepo).filter((b) => !b.tarjeta);
   const categorias = useCollection(categoriasRepo);
   const transacciones = useCollection(transaccionesRepo);
   const [modalAbierto, setModalAbierto] = useState(false);

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Categoria, Transaccion } from "@/lib/db";
-import { agruparPorCategoria, rangoDePeriodo, type CategoriasExcluidas, type ResumenPeriodo } from "@/lib/dashboard";
+import { agruparPorCategoria, finDeMes, rangoDePeriodo, type CategoriasExcluidas, type ResumenPeriodo } from "@/lib/dashboard";
 import { formatMonto, type Moneda } from "@/lib/format";
 import { obtenerIconoCategoria } from "@/lib/icons";
 import { obtenerColorCategoria } from "@/lib/categoria-filtros";
@@ -25,7 +25,9 @@ export default function GraficoComparativo({
   categorias,
   idsExcluidos,
 }: Props) {
-  const [seleccionado, setSeleccionado] = useState(periodos.length - 1);
+  // null = el último. No se guarda su posición porque al abrir la app los datos llegan después.
+  const [elegido, setElegido] = useState<number | null>(null);
+  const seleccionado = elegido ?? periodos.length - 1;
   const [tipoDetalle, setTipoDetalle] = useState<"gasto" | "ingreso">("gasto");
   const [historialCategoria, setHistorialCategoria] = useState<{ id: string; nombre: string } | null>(null);
 
@@ -35,12 +37,16 @@ export default function GraficoComparativo({
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollLeft = el.scrollWidth;
-  }, []);
+  }, [periodos.length]);
 
   const maxValor = Math.max(1, ...periodos.flatMap((p) => [p.ingreso, p.gasto]));
   const actual = periodos[seleccionado] ?? periodos[periodos.length - 1];
 
-  const { desde, hasta } = actual ? rangoDePeriodo(actual.clave) : { desde: "", hasta: "" };
+  const { desde, hasta: finDelPeriodo } = actual
+    ? rangoDePeriodo(actual.clave)
+    : { desde: "", hasta: "" };
+  // En la vista anual, las cuotas de los meses que vienen todavía no cuentan.
+  const hasta = finDelPeriodo < finDeMes() ? finDelPeriodo : finDeMes();
   const distribucion = actual
     ? agruparPorCategoria(transacciones, categorias, desde, tipoDetalle, idsExcluidos, hasta)
     : [];
@@ -72,7 +78,7 @@ export default function GraficoComparativo({
               <button
                 key={p.clave}
                 type="button"
-                onClick={() => setSeleccionado(i)}
+                onClick={() => setElegido(i)}
                 className="ios-press flex h-full flex-col items-center justify-end gap-1"
                 style={{
                   width: necesitaScroll ? "40px" : undefined,
@@ -234,7 +240,7 @@ export default function GraficoComparativo({
           onCerrar={() => setHistorialCategoria(null)}
           categoriaId={historialCategoria?.id}
           tituloFiltro={historialCategoria ? `${historialCategoria.nombre} · ${actual.etiqueta}` : undefined}
-          desdeHasta={actual ? rangoDePeriodo(actual.clave) : undefined}
+          desdeHasta={{ desde, hasta }}
         />
       )}
     </div>

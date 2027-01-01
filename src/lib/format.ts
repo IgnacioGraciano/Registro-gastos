@@ -69,6 +69,51 @@ export function formatFechaRelativa(fechaISO: string): string {
   return formatDateShort(new Date(anio, mes - 1, dia));
 }
 
+/** "2027-02" + 31 → "2027-02-28": si el mes no tiene ese día, usa el último. */
+export function fechaEnMes(mes: string, dia: number): string {
+  const [anio, m] = mes.split("-").map(Number);
+  const ultimo = new Date(anio, m, 0).getDate(); // día 0 del mes siguiente
+  const valido = Math.min(Math.max(1, Math.trunc(dia)), ultimo);
+  return `${mes}-${String(valido).padStart(2, "0")}`;
+}
+
+/** Suma (o resta) meses a un mes "YYYY-MM". */
+export function sumarMeses(mes: string, cantidad: number): string {
+  const [anio, m] = mes.split("-").map(Number);
+  const total = anio * 12 + (m - 1) + cantidad;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+}
+
+export function mesActual(): string {
+  return hoyISO().slice(0, 7);
+}
+
+const MESES = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+
+/** "2027-02" → "febrero", o "febrero de 2026" si no es de este año. */
+export function nombreMes(mes: string): string {
+  const [anio, m] = mes.split("-").map(Number);
+  const nombre = MESES[m - 1];
+  return anio === new Date().getFullYear() ? nombre : `${nombre} de ${anio}`;
+}
+
+/** "2027-02-10" → "10 de febrero" (con el año si no es el actual). */
+export function formatDia(fechaISO: string): string {
+  return `${Number(fechaISO.slice(8))} de ${nombreMes(fechaISO.slice(0, 7))}`;
+}
+
+/** Título de un día en la lista de movimientos: "Hoy", "Ayer" o "Lunes 18 de enero". */
+export function formatTituloDia(fechaISO: string): string {
+  if (fechaISO === hoyISO()) return "Hoy";
+  if (fechaISO === ayerISO()) return "Ayer";
+  const [anio, m, dia] = fechaISO.split("-").map(Number);
+  return `${DIAS[new Date(anio, m - 1, dia).getDay()]} ${formatDia(fechaISO)}`;
+}
+
 /** Fecha de hoy en formato "YYYY-MM-DD", en huso horario LOCAL (no UTC). */
 export function hoyISO(): string {
   const hoy = new Date();

@@ -11,7 +11,7 @@ export default function ConfiguracionPage() {
     <div className="flex flex-col gap-6 px-5 pt-[calc(var(--safe-top)+18px)] sm:pt-6">
       <header>
         <h1 className="font-display text-[22px] font-semibold tracking-tight text-ink">
-          Configuración
+          Más
         </h1>
       </header>
 
