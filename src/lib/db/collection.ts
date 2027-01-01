@@ -1,4 +1,11 @@
-import { bloqueadoPorSoloLectura, eliminarRaw, escribirRaw, leerRaw, suscribirseAKey } from "./storage";
+import {
+  bloqueadoPorSoloLectura,
+  eliminarRaw,
+  escribirRaw,
+  leerRaw,
+  SinEspacioError,
+  suscribirseAKey,
+} from "./storage";
 import { generarId } from "./uuid";
 import type { Identificable } from "./types";
 
@@ -57,10 +64,11 @@ export function createCollection<T extends Identificable>(
     return cache;
   }
 
+  /** Guarda la colección, o lanza SinEspacioError: nunca se da por guardado algo que no quedó. */
   function persistir(items: T[]): boolean {
     if (bloqueadoPorSoloLectura()) return false;
-    cache = items;
-    return escribirRaw(key, JSON.stringify(items));
+    if (!escribirRaw(key, JSON.stringify(items))) throw new SinEspacioError();
+    return true;
   }
 
   function getById(id: string): T | undefined {

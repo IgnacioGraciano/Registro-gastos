@@ -10,10 +10,11 @@ import {
   useCollection,
   type Suscripcion,
 } from "@/lib/db";
-import { hoyISO } from "@/lib/format";
+import { hoyISO, numeroARaw, rawANumero } from "@/lib/format";
 import { useCategoriasOrdenadas } from "@/lib/useCategoriasOrdenadas";
 import { categoriaAplicaA, esCategoriaElegible } from "@/lib/categoria-filtros";
 import { obtenerIconoCategoria } from "@/lib/icons";
+import CampoMonto from "@/components/CampoMonto";
 
 interface Props {
   abierto: boolean;
@@ -54,7 +55,7 @@ export default function NuevaSuscripcionModal({ abierto, onCerrar, suscripcion }
   useEffect(() => {
     if (abierto) {
       setNombre(suscripcion?.nombre ?? "");
-      setMontoStr(suscripcion ? String(suscripcion.monto) : "");
+      setMontoStr(suscripcion ? numeroARaw(suscripcion.monto) : "");
       setBilleteraId(suscripcion?.billeteraId ?? null);
       setCategoriaId(suscripcion?.categoriaId ?? null);
       setFrecuencia(suscripcion?.frecuencia ?? "mensual");
@@ -67,7 +68,7 @@ export default function NuevaSuscripcionModal({ abierto, onCerrar, suscripcion }
 
   if (!abierto) return null;
 
-  const monto = parseFloat(montoStr.replace(",", "."));
+  const monto = rawANumero(montoStr);
   const puedeGuardar =
     nombre.trim().length > 0 &&
     Number.isFinite(monto) &&
@@ -150,12 +151,10 @@ export default function NuevaSuscripcionModal({ abierto, onCerrar, suscripcion }
             {/* Monto */}
             <div>
               <p className="mb-2 text-[13px] font-semibold text-ink">Monto</p>
-              <input
-                type="number"
-                inputMode="decimal"
-                value={montoStr}
-                onChange={(e) => setMontoStr(e.target.value)}
-                placeholder="$0"
+              <CampoMonto
+                raw={montoStr}
+                onCambio={setMontoStr}
+                etiqueta="Monto"
                 className="figure-amount w-full rounded-ios bg-surface p-3.5 text-center text-[22px] font-semibold text-ink shadow-card outline-none placeholder:text-ink-faint"
               />
             </div>

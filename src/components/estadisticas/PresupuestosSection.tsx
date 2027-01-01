@@ -12,10 +12,11 @@ import {
   NOMBRE_CATEGORIA_PRESTAMO,
 } from "@/lib/db";
 import { calcularProgresoPresupuestos, inicioDeMes } from "@/lib/dashboard";
-import { formatMonto } from "@/lib/format";
+import { formatMonto, numeroARaw, rawANumero } from "@/lib/format";
 import { categoriaAplicaA, esCategoriaElegible } from "@/lib/categoria-filtros";
 import { obtenerIconoCategoria } from "@/lib/icons";
 import BottomSheet from "@/components/BottomSheet";
+import CampoMonto from "@/components/CampoMonto";
 
 /**
  * Fuera de uso por ahora: se sacó de Estadísticas, pero los presupuestos
@@ -53,14 +54,14 @@ export default function PresupuestosSection() {
   function abrirEdicion(catId: string) {
     const existente = presupuestosRepo.porCategoria(catId);
     setCategoriaId(catId);
-    setMontoStr(existente ? String(existente.montoMensual) : "");
+    setMontoStr(existente ? numeroARaw(existente.montoMensual) : "");
     setError(null);
     setSheetAbierta(true);
   }
 
   function guardar() {
     if (!categoriaId) return;
-    const monto = parseFloat(montoStr.replace(",", "."));
+    const monto = rawANumero(montoStr);
     try {
       presupuestosRepo.establecer(categoriaId, monto);
       setSheetAbierta(false);
@@ -214,7 +215,7 @@ export default function PresupuestosSection() {
                     onClick={() => {
                       setCategoriaId(c.id);
                       const existente = presupuestosRepo.porCategoria(c.id);
-                      setMontoStr(existente ? String(existente.montoMensual) : "");
+                      setMontoStr(existente ? numeroARaw(existente.montoMensual) : "");
                     }}
                     className={`ios-press flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium shadow-card ${
                       activa ? "bg-brand text-white" : "bg-surface text-ink"
@@ -230,12 +231,10 @@ export default function PresupuestosSection() {
 
           <div>
             <p className="mb-2 text-[13px] font-semibold text-ink">Monto mensual</p>
-            <input
-              type="number"
-              inputMode="decimal"
-              value={montoStr}
-              onChange={(e) => setMontoStr(e.target.value)}
-              placeholder="$0"
+            <CampoMonto
+              raw={montoStr}
+              onCambio={setMontoStr}
+              etiqueta="Monto"
               className="figure-amount w-full rounded-ios bg-surface p-3.5 text-center text-[22px] font-semibold text-ink shadow-card outline-none placeholder:text-ink-faint"
             />
           </div>

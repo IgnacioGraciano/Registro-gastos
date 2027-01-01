@@ -2,6 +2,7 @@ import { categoriasRepo } from "./categorias";
 import { presupuestosRepo } from "./presupuestos";
 import { suscripcionesRepo } from "./suscripciones";
 import { transaccionesRepo } from "./transacciones";
+import { todoONada } from "./storage";
 
 /**
  * Si la categoría NO se puede eliminar, devuelve el motivo; si se puede, null.
@@ -27,12 +28,14 @@ export function contarMovimientosDeCategoria(id: string): number {
  * borran: quedan en el historial y en los totales como "Sin categoría".
  */
 export function eliminarCategoriaSegura(id: string): boolean {
-  const motivo = motivoNoSePuedeEliminarCategoria(id);
-  if (motivo) throw new Error(motivo);
-  const eliminada = categoriasRepo.eliminar(id);
-  if (eliminada) {
-    const presupuesto = presupuestosRepo.porCategoria(id);
-    if (presupuesto) presupuestosRepo.eliminar(presupuesto.id);
-  }
-  return eliminada;
+  return todoONada(() => {
+    const motivo = motivoNoSePuedeEliminarCategoria(id);
+    if (motivo) throw new Error(motivo);
+    const eliminada = categoriasRepo.eliminar(id);
+    if (eliminada) {
+      const presupuesto = presupuestosRepo.porCategoria(id);
+      if (presupuesto) presupuestosRepo.eliminar(presupuesto.id);
+    }
+    return eliminada;
+  });
 }

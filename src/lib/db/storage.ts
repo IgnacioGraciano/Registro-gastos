@@ -80,10 +80,51 @@ export function leerRaw(key: string): string | null {
   }
 }
 
+/** El dispositivo no dejó guardar: no hay espacio o el almacenamiento está deshabilitado. */
+export class SinEspacioError extends Error {
+  constructor() {
+    super("No se guardó: este dispositivo no tiene más espacio. Liberá un poco y probá de nuevo.");
+    this.name = "SinEspacioError";
+  }
+}
+
+/** Lo que había en cada clave antes de la operación en curso; null = no hay ninguna en curso. */
+let previosDeOperacion: Map<string, string | null> | null = null;
+
+/** Se llama DESPUÉS de cambiar la clave: si el cambio falló, no hay nada que reponer. */
+function recordarPrevio(k: string, previo: string | null): void {
+  if (previosDeOperacion && !previosDeOperacion.has(k)) previosDeOperacion.set(k, previo);
+}
+
+/**
+ * Ejecuta varias escrituras como una sola: si alguna falla, vuelve todo a como
+ * estaba. Sin esto podía quedar el movimiento guardado y el saldo sin actualizar.
+ */
+export function todoONada<T>(operacion: () => T): T {
+  if (previosDeOperacion) return operacion(); // ya está dentro de otra
+  const previos = new Map<string, string | null>();
+  previosDeOperacion = previos;
+  try {
+    return operacion();
+  } catch (error) {
+    // Primero se libera lugar y después se repone: lo de antes siempre entraba.
+    previos.forEach((_, k) => window.localStorage.removeItem(k));
+    previos.forEach((valor, k) => {
+      if (valor !== null) window.localStorage.setItem(k, valor);
+    });
+    previos.forEach((_, k) => notificar(k));
+    throw error;
+  } finally {
+    previosDeOperacion = null;
+  }
+}
+
 export function escribirRaw(key: string, valor: string): boolean {
   if (!esNavegador() || bloqueadoPorSoloLectura()) return false;
   try {
+    const previo = window.localStorage.getItem(clave(key));
     window.localStorage.setItem(clave(key), valor);
+    recordarPrevio(clave(key), previo);
     notificar(clave(key));
     avisarCambio();
     return true;
@@ -96,7 +137,9 @@ export function escribirRaw(key: string, valor: string): boolean {
 export function eliminarRaw(key: string): void {
   if (!esNavegador() || bloqueadoPorSoloLectura()) return;
   try {
+    const previo = window.localStorage.getItem(clave(key));
     window.localStorage.removeItem(clave(key));
+    recordarPrevio(clave(key), previo);
     notificar(clave(key));
     avisarCambio();
   } catch (error) {

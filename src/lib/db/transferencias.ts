@@ -2,6 +2,7 @@ import { billeterasRepo } from "./billeteras";
 import { categoriasRepo } from "./categorias";
 import { buscarParPerdida } from "./meDeben";
 import { transaccionesRepo } from "./transacciones";
+import { todoONada } from "./storage";
 import { generarId } from "./uuid";
 import { NOMBRE_CATEGORIA_TRANSFERENCIA } from "./seed";
 import type { Transaccion } from "./types";
@@ -26,45 +27,47 @@ export function registrarTransferencia(
   destinoId: string,
   monto: number
 ): void {
-  if (origenId === destinoId) {
-    throw new Error("Elegí dos billeteras distintas para transferir.");
-  }
-  if (!Number.isFinite(monto) || monto <= 0) {
-    throw new Error("El monto a transferir debe ser mayor a 0.");
-  }
+  return todoONada(() => {
+    if (origenId === destinoId) {
+      throw new Error("Elegí dos billeteras distintas para transferir.");
+    }
+    if (!Number.isFinite(monto) || monto <= 0) {
+      throw new Error("El monto a transferir debe ser mayor a 0.");
+    }
 
-  const origen = billeterasRepo.getById(origenId);
-  const destino = billeterasRepo.getById(destinoId);
-  if (!origen) throw new Error("La billetera de origen no existe.");
-  if (!destino) throw new Error("La billetera de destino no existe.");
+    const origen = billeterasRepo.getById(origenId);
+    const destino = billeterasRepo.getById(destinoId);
+    if (!origen) throw new Error("La billetera de origen no existe.");
+    if (!destino) throw new Error("La billetera de destino no existe.");
 
-  const categoriaId = idCategoriaTransferencia();
-  if (!categoriaId) {
-    // No debería pasar: inicializarDatosBase() la crea siempre. Mensaje defensivo por si igual ocurre.
-    throw new Error("No se encontró la categoría de transferencias. Reiniciá la app e intentá de nuevo.");
-  }
+    const categoriaId = idCategoriaTransferencia();
+    if (!categoriaId) {
+      // No debería pasar: inicializarDatosBase() la crea siempre. Mensaje defensivo por si igual ocurre.
+      throw new Error("No se encontró la categoría de transferencias. Reiniciá la app e intentá de nuevo.");
+    }
 
-  const fecha = hoyISO();
-  const transferenciaId = generarId();
+    const fecha = hoyISO();
+    const transferenciaId = generarId();
 
-  transaccionesRepo.crear({
-    monto,
-    tipo: "gasto",
-    billeteraId: origen.id,
-    categoriaId,
-    descripcion: `Transferencia a ${destino.nombre}`,
-    fecha,
-    transferenciaId,
-  });
+    transaccionesRepo.crear({
+      monto,
+      tipo: "gasto",
+      billeteraId: origen.id,
+      categoriaId,
+      descripcion: `Transferencia a ${destino.nombre}`,
+      fecha,
+      transferenciaId,
+    });
 
-  transaccionesRepo.crear({
-    monto,
-    tipo: "ingreso",
-    billeteraId: destino.id,
-    categoriaId,
-    descripcion: `Transferencia desde ${origen.nombre}`,
-    fecha,
-    transferenciaId,
+    transaccionesRepo.crear({
+      monto,
+      tipo: "ingreso",
+      billeteraId: destino.id,
+      categoriaId,
+      descripcion: `Transferencia desde ${origen.nombre}`,
+      fecha,
+      transferenciaId,
+    });
   });
 }
 
@@ -130,29 +133,33 @@ export function buscarParTransferencia(t: Transaccion): Transaccion | undefined 
  * (al borrarla, la persona te vuelve a deber esa plata).
  */
 export function eliminarMovimiento(id: string): boolean {
-  const transaccion = transaccionesRepo.getById(id);
-  if (!transaccion) return false;
-  const par = esTransferencia(transaccion)
-    ? buscarParTransferencia(transaccion)
-    : buscarParPerdida(transaccion);
-  const eliminada = transaccionesRepo.eliminar(id);
-  if (eliminada && par) transaccionesRepo.eliminar(par.id);
-  return eliminada;
+  return todoONada(() => {
+    const transaccion = transaccionesRepo.getById(id);
+    if (!transaccion) return false;
+    const par = esTransferencia(transaccion)
+      ? buscarParTransferencia(transaccion)
+      : buscarParPerdida(transaccion);
+    const eliminada = transaccionesRepo.eliminar(id);
+    if (eliminada && par) transaccionesRepo.eliminar(par.id);
+    return eliminada;
+  });
 }
 
 /** Cambia el monto y/o la fecha de una transferencia, aplicándolo a sus dos patas a la vez. */
 export function actualizarTransferencia(id: string, cambios: { monto: number; fecha: string }): void {
-  const transaccion = transaccionesRepo.getById(id);
-  if (!transaccion) throw new Error("No se encontró el movimiento.");
-  const par = buscarParTransferencia(transaccion);
+  return todoONada(() => {
+    const transaccion = transaccionesRepo.getById(id);
+    if (!transaccion) throw new Error("No se encontró el movimiento.");
+    const par = buscarParTransferencia(transaccion);
 
-  // Se valida todo ANTES de tocar nada, para no dejar una pata actualizada y la otra no.
-  for (const pata of par ? [transaccion, par] : [transaccion]) {
-    if (!billeterasRepo.getById(pata.billeteraId)) {
-      throw new Error("Una de las cuentas de esta transferencia ya no existe: no se puede editar, sólo eliminar.");
+    // Se valida todo ANTES de tocar nada, para no dejar una pata actualizada y la otra no.
+    for (const pata of par ? [transaccion, par] : [transaccion]) {
+      if (!billeterasRepo.getById(pata.billeteraId)) {
+        throw new Error("Una de las cuentas de esta transferencia ya no existe: no se puede editar, sólo eliminar.");
+      }
     }
-  }
 
-  transaccionesRepo.actualizar(transaccion.id, cambios);
-  if (par) transaccionesRepo.actualizar(par.id, cambios);
+    transaccionesRepo.actualizar(transaccion.id, cambios);
+    if (par) transaccionesRepo.actualizar(par.id, cambios);
+  });
 }

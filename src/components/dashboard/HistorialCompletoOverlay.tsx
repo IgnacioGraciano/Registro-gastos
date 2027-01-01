@@ -7,6 +7,7 @@ import {
   billeterasRepo,
   categoriasRepo,
   eliminarMovimiento,
+  esTransferencia,
   transaccionesRepo,
   useCollection,
   NOMBRE_CATEGORIA_PRESTAMO,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/db";
 import { compararRecientePrimero } from "@/lib/db/orden";
 import { ID_SIN_CATEGORIA, inicioDeMes } from "@/lib/dashboard";
+import Confirmacion from "@/components/Confirmacion";
 import MovimientoRow from "./MovimientoRow";
 import EditarMovimientoSheet from "./EditarMovimientoSheet";
 
@@ -40,6 +42,15 @@ export default function HistorialCompletoOverlay({
   const billeteras = useCollection(billeterasRepo);
   const categorias = useCollection(categoriasRepo);
   const [enEdicion, setEnEdicion] = useState<Transaccion | null>(null);
+  const [confirmarId, setConfirmarId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!abierto) {
+      setConfirmarId(null);
+      setError(null);
+    }
+  }, [abierto]);
 
   // Se renderiza en `#app-overlays` (igual que BottomSheet) y no en el lugar
   // donde se lo invoca: ahí adentro quedaba posicionado contra el contenido
@@ -48,6 +59,16 @@ export default function HistorialCompletoOverlay({
   useEffect(() => {
     setPortalRoot(document.getElementById("app-overlays"));
   }, []);
+
+  function eliminar(id: string) {
+    try {
+      eliminarMovimiento(id);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo eliminar el movimiento.");
+    }
+    setConfirmarId(null);
+  }
 
   if (!abierto || !portalRoot) return null;
 
@@ -99,16 +120,32 @@ export default function HistorialCompletoOverlay({
           </p>
         ) : (
           <>
+            {error && <p className="mb-3 text-center text-[12.5px] font-medium text-expense">{error}</p>}
             <div className="flex flex-col gap-2">
               {items.map((t) => (
-                <MovimientoRow
-                  key={t.id}
-                  transaccion={t}
-                  billetera={billeteras.find((b) => b.id === t.billeteraId)}
-                  categoria={categorias.find((c) => c.id === t.categoriaId)}
-                  onEliminar={() => eliminarMovimiento(t.id)}
-                  onEditar={() => setEnEdicion(t)}
-                />
+                <div key={t.id}>
+                  <MovimientoRow
+                    transaccion={t}
+                    billetera={billeteras.find((b) => b.id === t.billeteraId)}
+                    categoria={categorias.find((c) => c.id === t.categoriaId)}
+                    onEliminar={() => setConfirmarId(t.id)}
+                    onEditar={() => setEnEdicion(t)}
+                  />
+                  {confirmarId === t.id && (
+                    <div className="mt-2">
+                      <Confirmacion
+                        texto={
+                          esTransferencia(t)
+                            ? "¿Eliminar la transferencia? Se borra de las dos cuentas."
+                            : "¿Eliminar este movimiento? No se puede deshacer."
+                        }
+                        accion="Sí, eliminar"
+                        onCancelar={() => setConfirmarId(null)}
+                        onConfirmar={() => eliminar(t.id)}
+                      />
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
             <p className="px-1 pb-[calc(var(--tabbar-height)+var(--safe-bottom)+8px)] pt-3 text-center text-[11.5px] text-ink-faint">

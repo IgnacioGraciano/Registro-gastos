@@ -1,4 +1,5 @@
 import { suscripcionesRepo } from "./suscripciones";
+import { todoONada } from "./storage";
 import { transaccionesRepo } from "./transacciones";
 import { hoyISO } from "@/lib/format";
 
@@ -36,16 +37,23 @@ export function procesarDebitosPendientes(): ResultadoDebito[] {
 
     while (proximoPagoActual <= hoy && vecesDebitada < LIMITE_PERIODOS_POR_CORRIDA) {
       try {
-        // Se registra con la fecha en que correspondía el cobro, no con la fecha de hoy,
-        // para que el historial refleje cuándo "debió" pasar el débito.
-        transaccionesRepo.crear({
-          monto: suscripcion.monto,
-          tipo: "gasto",
-          billeteraId: suscripcion.billeteraId,
-          categoriaId: suscripcion.categoriaId,
-          descripcion: `Débito automático: ${suscripcion.nombre}`,
-          fecha: proximoPagoActual,
+        // El gasto y el avance de la fecha van juntos: si quedara sólo el gasto,
+        // la próxima vez se volvería a cobrar el mismo período.
+        const actualizada = todoONada(() => {
+          // Se registra con la fecha en que correspondía el cobro, no con la fecha de hoy,
+          // para que el historial refleje cuándo "debió" pasar el débito.
+          transaccionesRepo.crear({
+            monto: suscripcion.monto,
+            tipo: "gasto",
+            billeteraId: suscripcion.billeteraId,
+            categoriaId: suscripcion.categoriaId,
+            descripcion: `Débito automático: ${suscripcion.nombre}`,
+            fecha: proximoPagoActual,
+          });
+          return suscripcionesRepo.registrarPago(suscripcion.id);
         });
+        if (!actualizada) break;
+        proximoPagoActual = actualizada.proximoPago;
       } catch (error) {
         // Ej: la billetera o categoría de la suscripción fue borrada. Se corta el loop
         // para esta suscripción puntual en vez de tirar abajo el resto del procesamiento.
@@ -53,11 +61,6 @@ export function procesarDebitosPendientes(): ResultadoDebito[] {
         break;
       }
 
-      // Reutiliza el mismo método ya probado que avanza un período (mensual/anual).
-      const actualizada = suscripcionesRepo.registrarPago(suscripcion.id);
-      if (!actualizada) break;
-
-      proximoPagoActual = actualizada.proximoPago;
       vecesDebitada++;
     }
 

@@ -47,6 +47,11 @@ export function limpiarMontoEscrito(texto: string): string {
   return `${enteroLimpio || "0"},${resto.join("").slice(0, MAX_DECIMALES)}`;
 }
 
+/** Un monto guardado (1500.5) como string crudo editable ("1500,5"). */
+export function numeroARaw(monto: number): string {
+  return String(monto).replace(".", ",");
+}
+
 export function formatDateShort(date: Date): string {
   return new Intl.DateTimeFormat("es-AR", {
     day: "2-digit",
