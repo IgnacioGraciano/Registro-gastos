@@ -4,20 +4,14 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft } from "lucide-react";
 import {
-  billeterasRepo,
   categoriasRepo,
-  eliminarMovimiento,
-  esTransferencia,
   transaccionesRepo,
   useCollection,
   NOMBRE_CATEGORIA_PRESTAMO,
-  type Transaccion,
 } from "@/lib/db";
 import { compararRecientePrimero } from "@/lib/db/orden";
-import { ID_SIN_CATEGORIA, inicioDeMes } from "@/lib/dashboard";
-import Confirmacion from "@/components/Confirmacion";
-import MovimientoRow from "./MovimientoRow";
-import EditarMovimientoSheet from "./EditarMovimientoSheet";
+import { ID_SIN_CATEGORIA, finDeMes, inicioDeMes } from "@/lib/dashboard";
+import ListaMovimientos from "@/components/movimientos/ListaMovimientos";
 
 interface Props {
   abierto: boolean;
@@ -39,18 +33,7 @@ export default function HistorialCompletoOverlay({
   desdeHasta,
 }: Props) {
   const transacciones = useCollection(transaccionesRepo);
-  const billeteras = useCollection(billeterasRepo);
   const categorias = useCollection(categoriasRepo);
-  const [enEdicion, setEnEdicion] = useState<Transaccion | null>(null);
-  const [confirmarId, setConfirmarId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!abierto) {
-      setConfirmarId(null);
-      setError(null);
-    }
-  }, [abierto]);
 
   // Se renderiza en `#app-overlays` (igual que BottomSheet) y no en el lugar
   // donde se lo invoca: ahí adentro quedaba posicionado contra el contenido
@@ -60,20 +43,10 @@ export default function HistorialCompletoOverlay({
     setPortalRoot(document.getElementById("app-overlays"));
   }, []);
 
-  function eliminar(id: string) {
-    try {
-      eliminarMovimiento(id);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo eliminar el movimiento.");
-    }
-    setConfirmarId(null);
-  }
-
   if (!abierto || !portalRoot) return null;
 
   const desde = desdeHasta?.desde ?? (soloMesActual ? inicioDeMes() : null);
-  const hasta = desdeHasta?.hasta ?? null;
+  const hasta = desdeHasta?.hasta ?? (soloMesActual ? finDeMes() : null);
 
   // La plata que le das a alguien y te devuelve es un movimiento propio, no un
   // ingreso/gasto real: se ve en "Me deben", no acá. Sólo dejan rastro lo que
@@ -109,53 +82,19 @@ export default function HistorialCompletoOverlay({
           <ChevronLeft size={18} className="text-ink" />
         </button>
         <h1 className="text-[17px] font-bold text-ink">
-          {tituloFiltro ? `Historial: ${tituloFiltro}` : "Historial completo"}
+          {tituloFiltro ?? "Movimientos"}
         </h1>
       </header>
 
-      <div className="no-scrollbar scroll-contenido flex-1 overflow-y-auto px-5 py-4">
+      <div className="no-scrollbar scroll-contenido flex-1 overflow-y-auto px-5 pb-[calc(var(--safe-bottom)+24px)] pt-4">
         {items.length === 0 ? (
           <p className="py-10 text-center text-[13px] text-ink-faint">
             {categoriaId ? "No hay movimientos en este período." : "Todavía no hay movimientos."}
           </p>
         ) : (
-          <>
-            {error && <p className="mb-3 text-center text-[12.5px] font-medium text-expense">{error}</p>}
-            <div className="flex flex-col gap-2">
-              {items.map((t) => (
-                <div key={t.id}>
-                  <MovimientoRow
-                    transaccion={t}
-                    billetera={billeteras.find((b) => b.id === t.billeteraId)}
-                    categoria={categorias.find((c) => c.id === t.categoriaId)}
-                    onEliminar={() => setConfirmarId(t.id)}
-                    onEditar={() => setEnEdicion(t)}
-                  />
-                  {confirmarId === t.id && (
-                    <div className="mt-2">
-                      <Confirmacion
-                        texto={
-                          esTransferencia(t)
-                            ? "¿Eliminar la transferencia? Se borra de las dos cuentas."
-                            : "¿Eliminar este movimiento? No se puede deshacer."
-                        }
-                        accion="Sí, eliminar"
-                        onCancelar={() => setConfirmarId(null)}
-                        onConfirmar={() => eliminar(t.id)}
-                      />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-            <p className="px-1 pb-[calc(var(--tabbar-height)+var(--safe-bottom)+8px)] pt-3 text-center text-[11.5px] text-ink-faint">
-              Tocá un movimiento para editarlo. Deslizá hacia la izquierda para eliminarlo.
-            </p>
-          </>
+          <ListaMovimientos items={items} />
         )}
       </div>
-
-      <EditarMovimientoSheet transaccion={enEdicion} onCerrar={() => setEnEdicion(null)} />
     </div>,
     portalRoot
   );

@@ -1,6 +1,5 @@
 import BalanceResumen from "@/components/dashboard/BalanceResumen";
 import DistribucionCategorias from "@/components/dashboard/DistribucionCategorias";
-import HistorialButton from "@/components/dashboard/HistorialButton";
 import MeDebenButton from "@/components/me-deben/MeDebenButton";
 
 export default function DashboardPage() {
@@ -10,10 +9,7 @@ export default function DashboardPage() {
         <h1 className="font-display text-[22px] font-semibold tracking-tight text-ink">
           Resumen Mensual
         </h1>
-        <div className="flex items-center gap-2">
-          <MeDebenButton />
-          <HistorialButton />
-        </div>
+        <MeDebenButton />
       </header>
 
       <BalanceResumen />

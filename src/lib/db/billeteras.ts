@@ -1,9 +1,14 @@
 import { createCollection } from "./collection";
 import { esBilletera } from "./validators";
-import type { Billetera } from "./types";
+import type { Billetera, DatosTarjeta } from "./types";
 
 const KEY = "billeteras";
 const base = createCollection<Billetera>(KEY, esBilletera);
+
+function validarTarjeta({ cierre, vencimiento }: DatosTarjeta): void {
+  const esDia = (n: number) => Number.isInteger(n) && n >= 1 && n <= 31;
+  if (!esDia(cierre) || !esDia(vencimiento)) throw new Error("Los días van del 1 al 31.");
+}
 
 export const billeterasRepo = {
   ...base,
@@ -18,6 +23,20 @@ export const billeterasRepo = {
       throw new Error("El saldo inicial debe ser un número válido.");
     }
     return base.create({ nombre: nombreLimpio, saldo: saldoInicial });
+  },
+
+  /** Crea una tarjeta de crédito: arranca sin deuda. */
+  crearTarjeta(nombre: string, tarjeta: DatosTarjeta): Billetera {
+    if (!nombre.trim()) throw new Error("Ponele un nombre a la tarjeta.");
+    validarTarjeta(tarjeta);
+    return base.create({ nombre: nombre.trim(), saldo: 0, tarjeta });
+  },
+
+  /** Cambia nombre y días. Sólo afecta a las compras nuevas: las ya cargadas no se mueven de mes. */
+  actualizarTarjeta(id: string, nombre: string, tarjeta: DatosTarjeta): Billetera | null {
+    if (!nombre.trim()) throw new Error("Ponele un nombre a la tarjeta.");
+    validarTarjeta(tarjeta);
+    return base.update(id, { nombre: nombre.trim(), tarjeta });
   },
 
   /** Renombra una billetera existente. */

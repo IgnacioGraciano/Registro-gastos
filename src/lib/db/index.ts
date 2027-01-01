@@ -4,6 +4,7 @@
 export type {
   Billetera,
   Categoria,
+  DatosTarjeta,
   FrecuenciaSuscripcion,
   Identificable,
   Presupuesto,
@@ -33,8 +34,20 @@ export {
   actualizarTransferencia,
   eliminarMovimiento,
   esTransferencia,
+  pagarResumen,
   registrarTransferencia,
 } from "./transferencias";
+export {
+  cuotasDeCompra,
+  editarMovimiento,
+  esTarjeta,
+  fechasDeResumen,
+  guardarMovimiento,
+  MAX_CUOTAS,
+  planificarCompra,
+  resumenesDeTarjeta,
+} from "./tarjetas";
+export type { CuentaTarjeta, Resumen } from "./tarjetas";
 export {
   contarMovimientosDeCategoria,
   eliminarCategoriaSegura,

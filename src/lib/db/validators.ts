@@ -27,6 +27,16 @@ function esObjeto(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
 }
 
+function esCompra(v: unknown): boolean {
+  return (
+    esObjeto(v) &&
+    esString(v.id) &&
+    esNumeroFinito(v.cuota) &&
+    esNumeroFinito(v.cuotas) &&
+    esFechaISO(v.fecha)
+  );
+}
+
 export function esTransaccion(v: unknown): v is Transaccion {
   if (!esObjeto(v)) return false;
   return (
@@ -39,13 +49,20 @@ export function esTransaccion(v: unknown): v is Transaccion {
     esFechaISO(v.fecha) &&
     (v.transferenciaId === undefined || esString(v.transferenciaId)) &&
     (v.persona === undefined || esString(v.persona)) &&
-    (v.perdidaId === undefined || esString(v.perdidaId))
+    (v.perdidaId === undefined || esString(v.perdidaId)) &&
+    (v.yaPagada === undefined || esBooleano(v.yaPagada)) &&
+    (v.compra === undefined || esCompra(v.compra)) &&
+    (v.resumen === undefined ||
+      (esObjeto(v.resumen) && esString(v.resumen.tarjetaId) && esString(v.resumen.mes)))
   );
 }
 
 export function esBilletera(v: unknown): v is Billetera {
   if (!esObjeto(v)) return false;
-  return esString(v.id) && esString(v.nombre) && esNumeroFinito(v.saldo);
+  const tarjetaValida =
+    v.tarjeta === undefined ||
+    (esObjeto(v.tarjeta) && esNumeroFinito(v.tarjeta.cierre) && esNumeroFinito(v.tarjeta.vencimiento));
+  return esString(v.id) && esString(v.nombre) && esNumeroFinito(v.saldo) && tarjetaValida;
 }
 
 /** Valida que sea un string con forma de color hex, ej "#1FBE82". */

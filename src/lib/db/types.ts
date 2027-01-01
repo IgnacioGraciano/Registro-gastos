@@ -35,12 +35,33 @@ export interface Transaccion {
   persona?: string;
   /** Sólo en las dos patas de una deuda pasada a gasto: ambas comparten el mismo valor. */
   perdidaId?: string;
+  /** Sólo en compras con tarjeta: cada cuota es una transacción con la fecha en que vence su resumen. */
+  compra?: CompraTarjeta;
+  /** Cuota de un resumen que ya estaba pago al cargarla: cuenta como gasto pero no como deuda. */
+  yaPagada?: boolean;
+  /** Sólo en las dos patas del pago de un resumen (además llevan `transferenciaId`). */
+  resumen?: { tarjetaId: string; mes: string };
+}
+
+export interface CompraTarjeta {
+  id: string; // compartido por todas las cuotas de la misma compra
+  cuota: number; // 1..cuotas
+  cuotas: number;
+  fecha: string; // día de la compra, "YYYY-MM-DD"
+}
+
+/** Días del mes (1-31) en que cierra y vence el resumen. */
+export interface DatosTarjeta {
+  cierre: number;
+  vencimiento: number;
 }
 
 export interface Billetera {
   id: string; // UUID v4
   nombre: string; // ej: "Mercado Pago", "Galicia", "Efectivo"
-  saldo: number;
+  saldo: number; // en una tarjeta es negativo: lo que falta pagar, cuotas futuras incluidas
+  /** Sólo si es una tarjeta de crédito. */
+  tarjeta?: DatosTarjeta;
 }
 
 export type TipoCategoria = "gasto" | "ingreso" | "ambos";

@@ -1,5 +1,6 @@
 import { createCollection } from "./collection";
 import { esSuscripcion } from "./validators";
+import { fechaEnMes } from "@/lib/format";
 import type { Suscripcion } from "./types";
 
 const KEY = "suscripciones";
@@ -55,9 +56,7 @@ function avanzarPeriodo(
   } else {
     anio += 1;
   }
-  const ultimoDiaDelMes = new Date(anio, mes, 0).getDate(); // día 0 del mes siguiente
-  const dia = Math.min(Math.max(1, Math.trunc(diaDeCobro)), ultimoDiaDelMes);
-  return `${anio}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+  return fechaEnMes(`${anio}-${String(mes).padStart(2, "0")}`, diaDeCobro);
 }
 
 export const suscripcionesRepo = {
